@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shri Anveshaka</string>
+    <string name="attribution_tagline">A Shriradhakrishnasharnam Informatics Initiative</string>
+    <string name="source_code_label">Source Code (GNU AGPLv3)</string>
+
+    <!-- Navigation & Omnibox -->
+    <string name="omnibox_hint">Search or enter URL…</string>
+    <string name="action_back">Back</string>
+    <string name="action_forward">Forward</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_new_tab">New Tab</string>
+    <string name="action_close_tab">Close Tab</string>
+    <string name="action_tabs">Tabs</string>
+    <string name="action_menu">Menu</string>
+    <string name="action_purge">Session Purge</string>
+    <string name="action_devtools">DevTools</string>
+    <string name="action_extensions">Extensions</string>
+    <string name="action_bookmarks">Bookmarks</string>
+    <string name="action_downloads">Downloads</string>
+    <string name="action_privacy">Privacy &amp; Security</string>
+    <string name="action_desktop_mode">Desktop Mode</string>
+    <string name="action_desktop_default">Default Desktop Mode</string>
+    <string name="action_grayscale">Grayscale Contrast</string>
+    <string name="action_reader_mode">Reader Mode</string>
+    <string name="action_find_in_page">Find in Page</string>
+    <string name="find_hint">Find text on page…</string>
+    <string name="action_zoom">Zoom</string>
+    <string name="action_save_offline">Save Page Offline</string>
+    <string name="action_share">Share</string>
+    <string name="action_add_bookmark">Add Bookmark</string>
+    <string name="action_bookmarked">Bookmarked</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_deny">Deny</string>
+    <string name="action_install">Install</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_enable">Enable</string>
+    <string name="action_disable">Disable</string>
+    <string name="action_export_json">Export JSON</string>
+    <string name="action_import_json">Import JSON</string>
+    <string name="action_language">Language</string>
+    <string name="action_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Purge Confirmation -->
+    <string name="purge_title">Purge Session Data?</string>
+    <string name="purge_message">This will close all open tabs and wipe cookies, cache, session history, DOM storage, and IndexedDB cleanly.</string>
+    <string name="purge_confirm">Purge Now</string>
+    <string name="purge_done">Session purged cleanly — all tabs and site data wiped.</string>
+
+    <!-- Privacy & Search -->
+    <string name="privacy_title">Privacy &amp; Hardening</string>
+    <string name="etp_strict">Enhanced Tracking Protection (Strict)</string>
+    <string name="https_only">HTTPS-Only Mode</string>
+    <string name="doh_label">DNS-over-HTTPS (DoH)</string>
+    <string name="webrtc_hardening">WebRTC &amp; 3P Cookie Hardening</string>
+    <string name="remote_debugging">Remote Debugging (USB / Wi-Fi)</string>
+    <string name="remote_debugging_desc">Allow desktop Firefox DevTools via GeckoView remote debugger</string>
+    <string name="search_engine_label">Default Search Engine</string>
+    <string name="custom_search_hint">Custom URL template with %s</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">Site Permission Request</string>
+    <string name="perm_camera">Camera</string>
+    <string name="perm_mic">Microphone</string>
+    <string name="perm_location">Geolocation</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_clipboard">Clipboard Access</string>
+    <string name="perm_autoplay">Media Autoplay</string>
+    <string name="perm_prompt_body">requests access to %1$s.</string>
+    <string name="perm_remember">Remember for this site</string>
+
+    <!-- DevTools -->
+    <string name="devtools_title">On-Device DevTools</string>
+    <string name="dt_elements">Elements</string>
+    <string name="dt_console">Console</string>
+    <string name="dt_network">Network</string>
+    <string name="dt_storage">Storage</string>
+    <string name="dt_source">Source &amp; UA</string>
+    <string name="dt_inspect_picker">Inspect Picker</string>
+    <string name="dt_refresh">Refresh</string>
+    <string name="dt_clear">Clear</string>
+    <string name="dt_eval_hint">Run JavaScript in page context…</string>
+    <string name="dt_run">Run</string>
+    <string name="dt_css_editor">Computed CSS Editor</string>
+    <string name="dt_apply_css">Apply CSS</string>
+    <string name="dt_viewport_presets">Viewport &amp; User-Agent</string>
+    <string name="dt_no_requests">No Fetch/XHR requests captured yet.</string>
+    <string name="dt_no_logs">Console ready. Execute JS or browse to capture logs.</string>
+
+    <!-- Extensions -->
+    <string name="ext_title">WebExtension Manager</string>
+    <string name="ext_installed">Installed Extensions</string>
+    <string name="ext_guide_tab">Compatibility &amp; Sideload Guide</string>
+    <string name="ext_install_url">Install .xpi from URL (AMO / direct)</string>
+    <string name="ext_pick_local">Inspect &amp; Sideload Local .xpi / manifest.json</string>
+    <string name="ext_recommended">Privacy Add-ons (Mozilla Add-ons)</string>
+    <string name="ext_permissions">Permissions</string>
+    <string name="ext_risk_high">High Sensitivity</string>
+    <string name="ext_risk_medium">Moderate</string>
+    <string name="ext_risk_low">Standard</string>
+    <string name="ext_audit_title">Permission Audit Before Install</string>
+    <string name="ext_empty">No user WebExtensions installed yet.</string>
+
+    <!-- Bookmarks & Downloads -->
+    <string name="bm_empty">No bookmarks saved yet.</string>
+    <string name="dl_empty">No downloads recorded yet.</string>
+    <string name="offline_saved">Saved page offline: %1$s</string>
+    <string name="offline_failed">Failed to save offline page.</string>
+    <string name="home_subtitle">Privacy-Hardened GeckoView Browser</string>
+    <string name="home_zero_telemetry">Zero Telemetry · Strict Tracking Protection · On-Device DevTools</string>
+    <string name="export_done">Exported %1$d bookmarks to JSON.</string>
+    <string name="import_done">Imported %1$d bookmarks.</string>
+    <string name="import_failed">Invalid bookmark JSON file.</string>
+    <string name="untitled_tab">New Tab</string>
+</resources>

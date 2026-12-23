@@ -1,0 +1,20 @@
+{
+  "name": "Shri Anveshaka | श्री अन्वेषकः",
+  "short_name": "श्री अन्वेषक",
+  "description": "Privacy-hardened GeckoView browser release hub & offline-first trilingual Web Developer Toolkit PWA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF9F7",
+  "theme_color": "#D84315",
+  "orientation": "any",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">श्री अन्वेषकः</string>
+    <string name="attribution_tagline">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः</string>
+    <string name="source_code_label">मूलसङ्केतः (GNU AGPLv3)</string>
+
+    <!-- सञ्चरणं तथा सङ्केतपट्टिका -->
+    <string name="omnibox_hint">अन्विष्यतां वा URL लिख्यताम्…</string>
+    <string name="action_back">पूर्वपृष्ठम्</string>
+    <string name="action_forward">अग्रपृष्ठम्</string>
+    <string name="action_reload">पुनरारोपयतु</string>
+    <string name="action_stop">स्थगयतु</string>
+    <string name="action_new_tab">नवपटलम्</string>
+    <string name="action_close_tab">पटलं पिदधातु</string>
+    <string name="action_tabs">पटलानि</string>
+    <string name="action_menu">सूची</string>
+    <string name="action_purge">सत्रशोधनम्</string>
+    <string name="action_devtools">विकासक-उपकरणानि</string>
+    <string name="action_extensions">विस्ताराः</string>
+    <string name="action_bookmarks">पृष्ठचिह्नानि</string>
+    <string name="action_downloads">अवतारणानि</string>
+    <string name="action_privacy">गोपनीयता सुरक्षा च</string>
+    <string name="action_desktop_mode">डेस्कटॉप्-विधिः</string>
+    <string name="action_desktop_default">मूलभूतः डेस्कटॉप्-विधिः</string>
+    <string name="action_grayscale">धूसरवर्ण-वैषम्यम्</string>
+    <string name="action_reader_mode">वाचनविधिः</string>
+    <string name="action_find_in_page">पृष्ठे अन्विष्यताम्</string>
+    <string name="find_hint">पृष्ठे पाठम् अन्विष्यताम्…</string>
+    <string name="action_zoom">आकारपरिवर्तनम्</string>
+    <string name="action_save_offline">अन्तर्जालरहितं रक्षतु</string>
+    <string name="action_share">संविभजतु</string>
+    <string name="action_add_bookmark">पृष्ठचिह्नं योजयतु</string>
+    <string name="action_bookmarked">चिह्नितम्</string>
+    <string name="action_close">पिदधातु</string>
+    <string name="action_cancel">निरस्यताम्</string>
+    <string name="action_allow">अनुमन्यताम्</string>
+    <string name="action_deny">अस्वीक्रियताम्</string>
+    <string name="action_install">संस्थापयतु</string>
+    <string name="action_remove">अपनयतु</string>
+    <string name="action_enable">सक्रियं करोतु</string>
+    <string name="action_disable">निष्क्रियं करोतु</string>
+    <string name="action_export_json">JSON निर्यातम्</string>
+    <string name="action_import_json">JSON आयातम्</string>
+    <string name="action_language">भाषा</string>
+    <string name="action_theme">वर्णविधानम्</string>
+    <string name="theme_system">प्रणाली</string>
+    <string name="theme_light">प्रकाशः</string>
+    <string name="theme_dark">अन्धकारः</string>
+
+    <!-- सत्रशोधनम् -->
+    <string name="purge_title">किं सत्रदत्तांशः शोध्यताम्?</string>
+    <string name="purge_message">एतत् सर्वाणि उद्घाटितानि पटलानि पिधास्यति, कुकीज-सञ्चय-इतिहास-DOM-सङ्ग्रह-IndexedDB-दत्तांशान् च सम्यक् शोधयिष्यति।</string>
+    <string name="purge_confirm">अधुना शोधयतु</string>
+    <string name="purge_done">सत्रं सम्यक् शोधितम् — सर्वाणि पटलानि दत्तांशाश्च अपाकृताः।</string>
+
+    <!-- गोपनीयता तथा अन्वेषणम् -->
+    <string name="privacy_title">गोपनीयता दृढीकरणं च</string>
+    <string name="etp_strict">उन्नतानुसरणरक्षा (कठोरा)</string>
+    <string name="https_only">केवल-HTTPS-विधिः</string>
+    <string name="doh_label">DNS-over-HTTPS (DoH)</string>
+    <string name="webrtc_hardening">WebRTC तथा तृतीयपक्ष-कुकी-रक्षा</string>
+    <string name="remote_debugging">दूरस्थ-दोषनिवारणम् (USB / Wi-Fi)</string>
+    <string name="remote_debugging_desc">GeckoView दूरस्थ-दोषनिवारकेण Firefox DevTools अनुमन्यताम्</string>
+    <string name="search_engine_label">मूलभूतम् अन्वेषणयन्त्रम्</string>
+    <string name="custom_search_hint">%s सहितं स्वकीयम् URL रूपम्</string>
+
+    <!-- अनुमतयः -->
+    <string name="perm_title">जालस्थल-अनुमतिप्रार्थना</string>
+    <string name="perm_camera">चित्रग्राही</string>
+    <string name="perm_mic">ध्वनिग्राही</string>
+    <string name="perm_location">स्थानम्</string>
+    <string name="perm_notifications">सूचनाः</string>
+    <string name="perm_clipboard">क्लिपबोर्ड-प्रवेशः</string>
+    <string name="perm_autoplay">माध्यम-स्वयंप्रसारणम्</string>
+    <string name="perm_prompt_body">%1$s इत्यस्य प्रवेशं प्रार्थयते।</string>
+    <string name="perm_remember">अस्मै जालस्थलाय स्मर्यताम्</string>
+
+    <!-- विकासक-उपकरणानि -->
+    <string name="devtools_title">यन्त्रस्थ-विकासक-उपकरणानि</string>
+    <string name="dt_elements">अवयवाः</string>
+    <string name="dt_console">नियन्त्रणपटलम्</string>
+    <string name="dt_network">जालम्</string>
+    <string name="dt_storage">सङ्ग्रहः</string>
+    <string name="dt_source">मूलपाठः UA च</string>
+    <string name="dt_inspect_picker">अवयव-चयनिका</string>
+    <string name="dt_refresh">नवीकरोतु</string>
+    <string name="dt_clear">शोधयतु</string>
+    <string name="dt_eval_hint">पृष्ठसन्दर्भे JavaScript चालयतु…</string>
+    <string name="dt_run">चालयतु</string>
+    <string name="dt_css_editor">CSS सम्पादकम्</string>
+    <string name="dt_apply_css">CSS प्रयुज्यताम्</string>
+    <string name="dt_viewport_presets">दृश्यपरिमाणं तथा UA</string>
+    <string name="dt_no_requests">अद्यावधि Fetch/XHR प्रार्थना न प्राप्ता।</string>
+    <string name="dt_no_logs">नियन्त्रणपटलं सज्जम् अस्ति।</string>
+
+    <!-- विस्ताराः -->
+    <string name="ext_title">वेबविस्तार-प्रबन्धकः</string>
+    <string name="ext_installed">संस्थापिताः विस्ताराः</string>
+    <string name="ext_guide_tab">सङ्गतिः स्थापनामार्गदर्शिका च</string>
+    <string name="ext_install_url">URL तः .xpi संस्थापयतु</string>
+    <string name="ext_pick_local">स्थानीयं .xpi / manifest.json परीक्ष्यताम्</string>
+    <string name="ext_recommended">गोपनीयता-विस्ताराः (Mozilla Add-ons)</string>
+    <string name="ext_permissions">अनुमतयः</string>
+    <string name="ext_risk_high">अतिसंवेदनशीला</string>
+    <string name="ext_risk_medium">मध्यमा</string>
+    <string name="ext_risk_low">सामान्या</string>
+    <string name="ext_audit_title">संस्थापनात् पूर्वम् अनुमतिपरीक्षा</string>
+    <string name="ext_empty">अद्यावधि कोऽपि विस्तारः न संस्थापितः।</string>
+
+    <!-- पृष्ठचिह्नानि अवतारणानि च -->
+    <string name="bm_empty">अद्यावधि किमपि पृष्ठचिह्नं न रक्षितम्।</string>
+    <string name="dl_empty">अद्यावधि किमपि अवतारणं न अस्ति।</string>
+    <string name="offline_saved">पृष्ठम् अन्तर्जालरहितं रक्षितम्: %1$s</string>
+    <string name="offline_failed">पृष्ठरक्षणं विफलम्।</string>
+    <string name="home_subtitle">गोपनीयता-दृढितः GeckoView गवेषकः</string>
+    <string name="home_zero_telemetry">शून्यं दूरमापनम् · कठोरा रक्षा · यन्त्रस्थ-उपकरणानि</string>
+    <string name="export_done">%1$d पृष्ठचिह्नानि JSON रूपेण निर्यातानि।</string>
+    <string name="import_done">%1$d पृष्ठचिह्नानि आयातानि।</string>
+    <string name="import_failed">अमान्यं पृष्ठचिह्न JSON सञ्चिका।</string>
+    <string name="untitled_tab">नवपटलम्</string>
+</resources>
