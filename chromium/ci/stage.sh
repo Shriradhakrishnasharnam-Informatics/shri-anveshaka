@@ -38,8 +38,12 @@ ensure_depot_tools() {
   fi
   export PATH="${DEPOT_TOOLS}:${PATH}"
   export DEPOT_TOOLS_UPDATE=1
-"$DEPOT_TOOLS_DIR/ensure_bootstrap"
-gclient --version
+  "${DEPOT_TOOLS}/ensure_bootstrap"
+  gclient --version
+  if [[ ! -f "${DEPOT_TOOLS}/python3_bin_reldir.txt" ]]; then
+    echo "ERROR: depot_tools bootstrap failed (python3_bin_reldir.txt missing in ${DEPOT_TOOLS})" >&2
+    exit 1
+  fi
 }
 
 stage_fetch() {
