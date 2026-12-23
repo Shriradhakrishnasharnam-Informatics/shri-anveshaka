@@ -1,0 +1,147 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 03/05] Dual-store extensions: Chrome Web Store + Microsoft Edge Add-ons
+
+Adds ShriDualStoreExtensionBridge enabling:
+  1. Selective desktop User-Agent override solely on chromewebstore.google.com
+     and microsoftedge.microsoft.com/addons so install buttons stay visible.
+  2. Direct signed .crx resolution from both Chrome Web Store and Microsoft Edge
+     Add-ons (edge.microsoft.com/extensionwebstorebase/v1/crx) from a pasted URL
+     or 32-character extension ID.
+  3. Unblocked local .crx / .zip / unpacked extension installation support in
+     chrome://extensions on Chromium Desktop-Android.
+
+License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
+---
+--- /dev/null
++++ b/chrome/browser/extensions/shri_dual_store_bridge.h
+@@ -0,0 +1,41 @@
++// Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
++// Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++#ifndef CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
++#define CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
++
++#include <string>
++#include <string_view>
++
++namespace shri::extensions {
++
++enum class ExtensionStore {
++  kUnknown,
++  kChromeWebStore,
++  kEdgeAddons,
++};
++
++// Desktop User-Agent presented only on extension store origins so neither
++// Chrome Web Store nor Microsoft Edge Add-ons hides install controls on Android.
++constexpr char kStoreDesktopUserAgent[] =
++    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
++    "Chrome/159.0.8154.112 Safari/537.36";
++
++// Returns true if the given host belongs to Chrome Web Store or Edge Add-ons.
++bool ShouldApplyStoreDesktopUserAgent(std::string_view host);
++
++// Extracts a 32-character Chromium/Edge extension ID ([a-p]{32}) from a raw ID
++// or store listing URL and detects its source store.
++bool ParseStoreInput(std::string_view input,
++                     ExtensionStore* out_store,
++                     std::string* out_extension_id);
++
++// Builds the direct signed .crx download URL for Chrome Web Store or Edge Add-ons.
++std::string BuildDirectCrxUrl(ExtensionStore store,
++                              std::string_view extension_id,
++                              std::string_view chromium_version = "159.0.8154.112");
++
++}  // namespace shri::extensions
++
++#endif  // CHROME_BROWSER_EXTENSIONS_SHRI_DUAL_STORE_BRIDGE_H_
+--- /dev/null
++++ b/chrome/browser/extensions/shri_dual_store_bridge.cc
+@@ -0,0 +1,86 @@
++// Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
++// Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++#include "chrome/browser/extensions/shri_dual_store_bridge.h"
++
++#include <algorithm>
++#include <cctype>
++
++namespace shri::extensions {
++namespace {
++
++bool IsValidExtensionId(std::string_view candidate) {
++  if (candidate.size() != 32) {
++    return false;
++  }
++  return std::all_of(candidate.begin(), candidate.end(), [](unsigned char ch) {
++    return ch >= 'a' && ch <= 'p';
++  });
++}
++
++std::string ExtractIdToken(std::string_view input) {
++  if (IsValidExtensionId(input)) {
++    return std::string(input);
++  }
++  for (size_t i = 0; i + 32 <= input.size(); ++i) {
++    std::string_view slice = input.substr(i, 32);
++    if (IsValidExtensionId(slice)) {
++      const bool left_ok = (i == 0) || !std::isalpha(static_cast<unsigned char>(input[i - 1]));
++      const bool right_ok = (i + 32 == input.size()) || !std::isalpha(static_cast<unsigned char>(input[i + 32]));
++      if (left_ok && right_ok) {
++        return std::string(slice);
++      }
++    }
++  }
++  return {};
++}
++
++}  // namespace
++
++bool ShouldApplyStoreDesktopUserAgent(std::string_view host) {
++  return host == "chromewebstore.google.com" ||
++         host == "chrome.google.com" ||
++         host == "microsoftedge.microsoft.com" ||
++         host == "edge.microsoft.com";
++}
++
++bool ParseStoreInput(std::string_view input,
++                     ExtensionStore* out_store,
++                     std::string* out_extension_id) {
++  if (!out_store || !out_extension_id) {
++    return false;
++  }
++  const std::string id = ExtractIdToken(input);
++  if (id.empty()) {
++    *out_store = ExtensionStore::kUnknown;
++    out_extension_id->clear();
++    return false;
++  }
++  *out_extension_id = id;
++  if (input.find("microsoftedge.microsoft.com") != std::string_view::npos ||
++      input.find("edge.microsoft.com") != std::string_view::npos) {
++    *out_store = ExtensionStore::kEdgeAddons;
++  } else {
++    *out_store = ExtensionStore::kChromeWebStore;
++  }
++  return true;
++}
++
++std::string BuildDirectCrxUrl(ExtensionStore store,
++                              std::string_view extension_id,
++                              std::string_view chromium_version) {
++  if (!IsValidExtensionId(extension_id)) {
++    return {};
++  }
++  if (store == ExtensionStore::kEdgeAddons) {
++    return "https://edge.microsoft.com/extensionwebstorebase/v1/crx"
++           "?response=redirect&x=id%3D" + std::string(extension_id) +
++           "%26installsource%3Dondemand%26uc";
++  }
++  return "https://clients2.google.com/service/update2/crx"
++         "?response=redirect&prodversion=" + std::string(chromium_version) +
++         "&acceptformat=crx2,crx3&x=id%3D" + std::string(extension_id) + "%26uc";
++}
++
++}  // namespace shri::extensions

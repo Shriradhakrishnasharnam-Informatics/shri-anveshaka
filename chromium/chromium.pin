@@ -1,0 +1,8 @@
+# Shri Anveshaka — Upstream Chromium Stable (Android) Version Pin
+# Checked daily against https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Android&num=1
+# Upstream Chromium source code is Copyright The Chromium Authors (BSD-3-Clause License).
+
+CHROMIUM_VERSION="159.0.8154.112"
+CHROMIUM_MILESTONE="159"
+CHROMIUM_CHANNEL="Stable"
+CHROMIUM_PLATFORM="Android"

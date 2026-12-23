@@ -1,87 +1,88 @@
 # Shri Anveshaka | श्री अन्वेषक | श्री अन्वेषकः
 
-**Privacy-Hardened, Extension-Capable Android & Tablet Web Browser (Mozilla GeckoView) + Offline-First Trilingual Web Companion & Developer Toolkit PWA**
+**Privacy-Hardened Chromium Desktop-Android Browser with Native Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (`.crx` / `.zip` / unpacked), Automated Upstream Security Updates & Offline Trilingual Developer Toolkit PWA**
 
-[![Repository](https://img.shields.io/badge/Repository-Shriradhakrishnasharnam--Informatics-1E1B4B?style=for-the-badge)](https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka)
-[![Platform](https://img.shields.io/badge/Platform-Android_14%2B_%26_Web_PWA-2E7D32?style=for-the-badge)](#project-structure)
-[![Engine](https://img.shields.io/badge/Engine-Mozilla_GeckoView-D84315?style=for-the-badge)](#part-a--native-android--tablet-browser-android)
+[![Engine: Chromium Desktop-Android](https://img.shields.io/badge/Engine-Chromium_Desktop--Android-1E1B4B?style=for-the-badge)](#architecture-overview)
+[![Extensions: Chrome + Edge](https://img.shields.io/badge/Extensions-Chrome_%2B_Edge_(.crx)-2E7D32?style=for-the-badge)](#dual-store-extension-guide)
+[![DevTools: Native Chrome DevTools](https://img.shields.io/badge/DevTools-Native_Chrome_DevTools-0D47A1?style=for-the-badge)](#architecture-overview)
+[![Auto-Updates: Upstream Chromium + Obtainium](https://img.shields.io/badge/Auto--Updates-Upstream_Chromium_%2B_Obtainium-B45309?style=for-the-badge)](#automated-chromium-update-pipeline)
 [![License: GNU AGPLv3](https://img.shields.io/badge/License-GNU_AGPLv3-D84315?style=for-the-badge)](./LICENSE)
-[![Languages](https://img.shields.io/badge/UI-हिन्दी_%7C_English_%7C_संस्कृतम्-6A1B9A?style=for-the-badge)](#trilingual-interface)
+[![UI: हिन्दी | English | संस्कृतम्](https://img.shields.io/badge/UI-हिन्दी_%7C_English_%7C_संस्कृतम्-6A1B9A?style=for-the-badge)](#trilingual-interface)
 
 ---
 
-## Executive Overview
+## Architecture Overview
 
-**Shri Anveshaka** is an open-source, privacy-hardened browser and developer toolkit developed under **Shriradhakrishnasharnam Informatics**. Engineered for users, researchers, and web developers on Android phones, 12-inch tablets, and the open web, Shri Anveshaka eliminates commercial telemetry, advertising networks, login walls, and unnecessary background services.
-
-- **Native Android & Tablet App (`/android`):** Built in Kotlin + Jetpack Compose on **Mozilla GeckoView** with full WebExtension support, built-in on-device DevTools, strict tracking protection, and one-tap nuclear session purge.
-- **Web Companion & Developer Toolkit PWA (`/docs`):** Zero-dependency, offline-first trilingual Progressive Web App hosted on GitHub Pages at <https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/>.
-
----
-
-## Project Structure
+**Shri Anveshaka** builds directly on upstream **Chromium Desktop-Android (`is_desktop_android = true`)** — without committing Chromium's multi-gigabyte source tree to Git. All patches, GN build arguments, icons, and CI automation live cleanly in this repository, compiling on free GitHub Actions `ubuntu-24.04` runners (zero local PC required).
 
 ```text
 shri-anveshaka/
-├── android/                         # Native Kotlin + Jetpack Compose + GeckoView browser
-│   ├── app/src/main/assets/
-│   │   └── devtools_bridge/         # Built-in offline WebExtension for on-device DevTools
-│   └── app/src/main/res/            # Adaptive "श्री" icon & values / values-hi / values-sa
-├── docs/                            # Zero-dependency trilingual Web Companion & Toolkit PWA
+├── chromium/
+│   ├── chromium.pin                     # Pinned Android Stable version (159.0.8154.112)
+│   ├── args.gn                          # is_desktop_android, extensions, zero telemetry
+│   ├── apply.sh                         # Modular patch applier + icon & string installer
+│   ├── ci/
+│   │   ├── check-upstream.sh            # ChromiumDash watcher + Gitiles dry-run validator
+│   │   └── stage.sh                     # Resumable multi-stage compile, zstd pack & sign
+│   └── patches/
+│       ├── 01-branding-trilingual.patch # App name (en/hi/sa) & package ID
+│       ├── 02-native-devtools-ux.patch  # Tablet split-screen & phone tab DevTools UX
+│       ├── 03-dual-store-extensions.patch # Chrome Web Store + Edge Add-ons (.crx) bridge
+│       ├── 04-privacy-tablet-ergonomics.patch # Privacy defaults, tab strip & Session Purge
+│       └── 05-github-update-checker.patch # Opt-in zero-telemetry release checker
+├── assets/icons/                        # Saffron-vermilion Devanagari "श्री" vector icons
 ├── .github/workflows/
-│   └── android-build.yml            # GitHub Actions APK compilation + SHA-256 checksums
-├── LICENSE                          # Verbatim GNU Affero General Public License v3.0
-├── NOTICE.md                        # 5-part legal, dual-licensing, trademark & CLA notice
-└── NOTICE                           # Plain-text legal notice mirror
+│   ├── chromium-android-build.yml       # Resumable multi-stage APK build & release
+│   └── auto-update-chromium.yml         # Daily upstream watcher & auto-PR/auto-build
+├── docs/                                # Trilingual Web Companion PWA + Obtainium JSON
+├── LICENSE                              # Verbatim GNU AGPLv3
+├── NOTICE.md                            # 5-part legal, Chromium BSD-3-Clause & CLA notice
+└── NOTICE                               # Plain-text notice mirror
 ```
 
----
-
-## Part A — Native Android & Tablet Browser (`/android`)
-
-### Adaptive Phone & 12-Inch Tablet Ergonomics
-- **Tablets / Landscape (`sw600dp+`):** Desktop-style horizontal top **Tab Strip**, full top navigation toolbar, and side-drawer **DevTools** panel.
-- **Phones:** Thumb-friendly bottom address bar, tab grid drawer, and bottom split-screen **DevTools** panel.
-- **Smart Omnibox:** URL navigation + privacy search engines (DuckDuckGo, Startpage, Wikipedia, or Custom `%s` template), Back/Forward, Reload/Stop, Find-in-Page, **Desktop Mode** toggle (per-tab and global default), Reader Mode, Grayscale high-contrast mode, and Page Zoom controls.
-
-### WebExtension Manager & Compatibility Bridge
-- Powered by GeckoView's `WebExtensionController` to install, enable, disable, inspect permissions, and uninstall `.xpi` extensions (including uBlock Origin, NoScript, Dark Reader, and custom Manifest V2/V3 packages).
-- Includes a built-in **Extension Compatibility & Sideload Guide** and a local `.xpi` / `manifest.json` **Permission Auditor** that inspects sensitive permissions before installation.
-
-### Full On-Device Developer Tools + Remote Debugging
-- **Elements / DOM Inspector:** Tap-to-inspect element picker, live DOM tree, and computed CSS editor.
-- **JavaScript Console:** Live `log`/`info`/`warn`/`error` capture and interactive JS REPL execution in page context.
-- **Network Monitor:** Captures Fetch & XHR requests with method, status code, duration, headers, and response previews.
-- **Application & Storage Inspector:** Inspect/edit Cookies, `localStorage`, `sessionStorage`, and list IndexedDB databases.
-- **Page Source & Responsive Viewport Tester:** HTML source preview, viewport presets, and custom User-Agent override.
-- **Native Remote Debugging Toggle:** Enables `GeckoRuntimeSettings.remoteDebuggingEnabled(true)` for attaching desktop Firefox DevTools over USB/Wi-Fi.
-
-### Privacy Hardening & One-Tap Session Purge
-- **Enhanced Tracking Protection (Strict)** by default via `ContentBlocking.Settings`.
-- **HTTPS-Only Mode**, **DNS-over-HTTPS (DoH)** selector (Off / Cloudflare / Quad9 / NextDNS), and **WebRTC / third-party cookie hardening**.
-- **Zero External Telemetry:** Safe Browsing remote lookups and console leaks disabled.
-- **Granular Per-Site Permissions:** Explicit prompts via `GeckoSession.PermissionDelegate` for Camera, Microphone, Geolocation, Notifications, Clipboard, and Autoplay.
-- **1-Tap Nuclear Session Purge:** Closes all open tabs and wipes cookies, cache, session history, DOM storage, and IndexedDB cleanly via `StorageController.clearData()`.
-- **Local Bookmarks, Downloads & Offline Archival:** JSON Export/Import backup, built-in download history, and offline HTML page saving.
-
-### Automated APK Builds (GitHub Actions)
-- [`.github/workflows/android-build.yml`](./.github/workflows/android-build.yml) builds the debug APK on `ubuntu-latest` with JDK 17 (`./gradlew assembleDebug`), verifies the APK, computes `SHA256SUMS.txt`, uploads downloadable artifacts, and publishes them automatically to GitHub Releases on version tags (`v*`).
+### Key Capabilities
+- **Native Full Chrome DevTools:** Bundles the genuine desktop Chrome DevTools frontend (Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse, Recorder, `chrome://inspect`). On **12-inch tablets (`sw600dp+`)**, opens as a resizable side/bottom split-screen pane with pop-out-to-tab; on **smartphones**, opens in a dedicated tab linked to the inspected page.
+- **Zero-Telemetry Privacy Hardening:** `google_api_key = ""`, `use_official_google_api_keys = false`, `enable_reporting = false`, `safe_browsing_mode = 0`, HTTPS-First, Do Not Track, third-party cookie blocking, and a 1-tap **Session Purge**.
+- **Trilingual Web Companion & Toolkit PWA (`/docs`):** Live GitHub Releases status, **Obtainium** auto-update button, client-side **SHA-256 APK Verifier**, Live HTML/CSS/JS Playground (IndexedDB + JSON backup), Cross-Store `manifest.json` Validator, **Chrome/Edge ID → Direct `.crx` URL Resolver**, and Dev Utilities — hosted at <https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/>.
 
 ---
 
-## Part B — Web Companion & Developer Toolkit PWA (`/docs`)
+## Dual-Store Extension Guide
 
-- **Portal & Release Hub:** Links to GitHub Releases APK downloads, GitHub Actions runs, and a private **client-side SHA-256 APK Checksum Verifier** (Web Crypto API).
-- **Live HTML / CSS / JS Playground & Console:** Split-pane editor with sandboxed `iframe` preview, captured console output, and IndexedDB snippet storage with 1-tap JSON Export/Import.
-- **WebExtension `manifest.json` Validator:** Paste or upload any Chrome, Edge, or Firefox `manifest.json` to validate MV2/MV3 syntax, audit sensitive permissions, and check GeckoView compatibility flags.
-- **Developer Utilities Suite:** URL Parser/Encoder/Decoder, Base64 & JWT Decoder, Live Regex Tester, HTTP Status & Security Headers Reference, and Browser Privacy/Fingerprint Self-Check.
-- **Offline-First:** Uses relative `./` paths, `manifest.json`, versioned `sw.js`, Light / Dark / Grayscale high-contrast modes, and `Noto Serif Devanagari` / `Noto Sans Devanagari` typography.
+1. **Chrome Web Store & Microsoft Edge Add-ons:** Patch `03-dual-store-extensions.patch` applies a desktop User-Agent selectively on `chromewebstore.google.com` and `microsoftedge.microsoft.com/addons` so install buttons stay visible on Android phones and tablets.
+2. **Direct `.crx` / `.zip` / Unpacked Sideloading:** Open `chrome://extensions` to install signed `.crx` packages from either store, local `.zip` archives, or unpacked extension directories without off-store disable blocks.
+3. **32-Character ID → Direct `.crx` URL:** Paste any store URL or 32-character ID (`[a-p]{32}`) inside the Extensions UI or in the offline [Web Companion PWA](https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/) to resolve direct signed `.crx` URLs from:
+   - Chrome Web Store: `https://clients2.google.com/service/update2/crx`
+   - Microsoft Edge Add-ons: `https://edge.microsoft.com/extensionwebstorebase/v1/crx`
+
+---
+
+## Automated Chromium Update Pipeline
+
+- **Daily Watcher ([`auto-update-chromium.yml`](./.github/workflows/auto-update-chromium.yml)):** Runs daily at `02:30 UTC` via `chromium/ci/check-upstream.sh`, querying ChromiumDash for the latest Android Stable version and running a fast Gitiles `patch --dry-run` health check on only the files touched by `chromium/patches/*.patch`.
+  - **Minor point-release + clean patch dry-run:** Automatically commits the bumped `chromium/chromium.pin` and triggers `chromium-android-build.yml` via `workflow_call`.
+  - **Major milestone or patch conflict:** Opens/updates a Pull Request on `auto-update/chromium-<NEW_VERSION>` labeled `chromium-update` with the full patch dry-run report.
+- **Resumable Multi-Stage Build ([`chromium-android-build.yml`](./.github/workflows/chromium-android-build.yml)):** Reclaims ~65–75 GB on `ubuntu-24.04`, shallow-fetches Chromium at `chromium/chromium.pin`, compiles `chrome_public_apk` with `autoninja` under a ~4h45m budget, checkpoints `out/Release` with split `zstd` chunks, auto-dispatches the next stage, signs the final APK, generates `SHA256SUMS.txt`, and publishes a GitHub Release tagged `v<CHROMIUM_VERSION>`.
+- **Background Auto-Updates on Android (Obtainium):** Install directly via [Add Shri Anveshaka to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka) or import [`docs/obtainium-shri-anveshaka.json`](./docs/obtainium-shri-anveshaka.json).
+
+---
+
+## Release Signing Secrets (GitHub Actions)
+
+Configure these four permanent repository secrets under **Settings → Secrets and variables → Actions** so every release APK is signed with the same cryptographic identity:
+
+| Secret | Description |
+| :--- | :--- |
+| `KEYSTORE_B64` | Base64-encoded release `.jks` / `.keystore` file (`base64 -w0 release.keystore`) |
+| `KEYSTORE_PASSWORD` | Password protecting the release keystore |
+| `KEY_ALIAS` | Alias name of the signing key inside the keystore |
+| `KEY_PASSWORD` | Password for the signing key alias |
+
+> **Why keep one permanent keystore?** Android refuses to upgrade an installed app unless the new APK shares the **exact same signing certificate**. Using one permanent keystore lets every upstream Chromium security update install cleanly over existing user tabs, bookmarks, extensions, and local settings with zero data loss. (If secrets are unset, CI logs a warning and falls back to a temporary debug keystore.)
 
 ---
 
 ## Trilingual Interface
-
-Every visible label, menu item, permission dialog, DevTools tab, and status indicator supports instant switching across three languages:
 
 - **हिन्दी (Hindi):** `श्री अन्वेषक`
 - **English:** `Shri Anveshaka`
@@ -89,35 +90,12 @@ Every visible label, menu item, permission dialog, DevTools tab, and status indi
 
 ---
 
-## Building From Source
-
-### Prerequisites
-- JDK 17 or newer
-- Android SDK (API 34/35)
-- Git
-
-### Android Build Steps
-
-```bash
-git clone https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka.git
-cd shri-anveshaka/android
-./gradlew assembleDebug
-```
-
-### Local Preview of Web Companion PWA (`/docs`)
-
-```bash
-cd shri-anveshaka/docs
-python3 -m http.server 8080
-```
-
----
-
-## Legal, Licensing & Contributions
+## Legal, Upstream Attribution & Contributions
 
 - **License:** [GNU Affero General Public License v3.0 (GNU AGPLv3)](./LICENSE) with Commercial Dual-Licensing and Section 7(e) Trademark Reservation.
+- **Upstream Chromium Attribution:** Upstream Chromium source fetched at build time is **Copyright The Chromium Authors** under the **BSD-3-Clause License** (compatible with distributing Shri Anveshaka under GNU AGPLv3).
 - **Legal & Trademark Notice:** [`NOTICE.md`](./NOTICE.md)
-- **Contributor License Agreement:** [`CLA.md` in `Shriradhakrishnasharnam-Informatics/.github`](https://github.com/Shriradhakrishnasharnam-Informatics/.github)
+- **Contributor License Agreement:** [`CLA.md`](https://github.com/Shriradhakrishnasharnam-Informatics/.github/blob/main/CLA.md)
 
 ---
 

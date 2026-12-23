@@ -1,0 +1,65 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 01/05] Branding and trilingual identity (en/hi/sa) for Shri Anveshaka
+
+Overrides Chromium's Android app display name across English (Shri Anveshaka),
+Hindi (श्री अन्वेषक), and Classical Sanskrit (श्री अन्वेषकः), and records the
+package namespace in.shriradhakrishnasharnam.anveshaka. Paired with launcher
+icon overrides copied from assets/icons/ by chromium/apply.sh.
+
+License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
+---
+--- a/chrome/android/chrome_public_apk_tmpl.gni
++++ b/chrome/android/chrome_public_apk_tmpl.gni
+@@ -2,6 +2,13 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++# Shri Anveshaka branding defaults (Shriradhakrishnasharnam Informatics)
++_shri_anveshaka_package = "in.shriradhakrishnasharnam.anveshaka"
++_shri_anveshaka_app_name = "Shri Anveshaka"
++_shri_anveshaka_app_name_hi = "श्री अन्वेषक"
++_shri_anveshaka_app_name_sa = "श्री अन्वेषकः"
++_shri_anveshaka_source_url = "https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka"
++
+ import("//base/android/linker/config.gni")
+ import("//base/android/resource_exclusions.gni")
+ import("//build/config/android/rules.gni")
+--- /dev/null
++++ b/chrome/android/java/res_chromium/values/shri_branding.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Shriradhakrishnasharnam Informatics — GNU AGPLv3 -->
++<resources>
++    <string name="app_name">Shri Anveshaka</string>
++    <string name="shri_attribution">A Shriradhakrishnasharnam Informatics Initiative</string>
++    <string name="shri_source_label">Source Code (GNU AGPLv3)</string>
++    <string name="shri_devtools_open">Open Chrome DevTools</string>
++    <string name="shri_session_purge">Purge Session Data</string>
++    <string name="shri_check_updates">Check for Updates</string>
++</resources>
+--- /dev/null
++++ b/chrome/android/java/res_chromium/values-hi/shri_branding.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Shriradhakrishnasharnam Informatics — GNU AGPLv3 -->
++<resources>
++    <string name="app_name">श्री अन्वेषक</string>
++    <string name="shri_attribution">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम</string>
++    <string name="shri_source_label">स्रोत कोड (GNU AGPLv3)</string>
++    <string name="shri_devtools_open">Chrome DevTools खोलें</string>
++    <string name="shri_session_purge">सत्र डेटा शुद्ध करें</string>
++    <string name="shri_check_updates">अपडेट जाँचें</string>
++</resources>
+--- /dev/null
++++ b/chrome/android/java/res_chromium/values-sa/shri_branding.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Shriradhakrishnasharnam Informatics — GNU AGPLv3 -->
++<resources>
++    <string name="app_name">श्री अन्वेषकः</string>
++    <string name="shri_attribution">श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः</string>
++    <string name="shri_source_label">मूलसङ्केतः (GNU AGPLv3)</string>
++    <string name="shri_devtools_open">Chrome DevTools उद्घाटयतु</string>
++    <string name="shri_session_purge">सत्रदत्तांशं शोधयतु</string>
++    <string name="shri_check_updates">नूतनसंस्करणं परीक्ष्यताम्</string>
++</resources>

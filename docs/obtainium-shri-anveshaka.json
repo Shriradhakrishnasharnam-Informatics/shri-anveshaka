@@ -1,0 +1,8 @@
+{
+  "id": "in.shriradhakrishnasharnam.anveshaka",
+  "url": "https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka",
+  "author": "Shriradhakrishnasharnam Informatics",
+  "name": "Shri Anveshaka",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"dontSortReleasesList\":false,\"useLatestAssetDateAsReleaseDate\":false,\"trackOnly\":false,\"versionExtractionRegEx\":\"v([0-9.]+)\",\"matchGroupToUse\":\"1\",\"versionDetection\":true,\"releaseDateAsVersion\":false,\"useVersionCodeAsOSVersion\":false,\"apkFilterRegEx\":\"ShriAnveshaka-.*-arm64-v8a\\\\.apk\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":true,\"appName\":\"Shri Anveshaka\",\"shizukuPretendToBeGooglePlay\":false,\"allowInsecure\":false,\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Privacy-hardened Chromium Desktop-Android browser with native Chrome DevTools, Chrome Web Store & Microsoft Edge Add-ons (.crx/.zip/unpacked), and GNU AGPLv3 open-source license.\"}"
+}

@@ -12,6 +12,8 @@
   const DB_NAME = "shri_anveshaka_toolkit";
   const DB_VERSION = 1;
   const STORE_SNIPPETS = "snippets";
+  const PINNED_CHROMIUM = "159.0.8154.112";
+  const RELEASES_API = "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shri-anveshaka/releases/latest";
 
   let currentLang = localStorage.getItem("shri_anveshaka_lang") || "en";
   let currentTheme = localStorage.getItem("shri_anveshaka_theme") || "light";
@@ -83,7 +85,7 @@
     });
   }
 
-  // Localization & Theme
+  // Localization & Theme (with native Classical Sanskrit Devanagari date/weekday)
   const SA_DAYS = ["रविवासरः", "सोमवासरः", "मङ्गलवासरः", "बुधवासरः", "गुरुवासरः", "शुक्रवासरः", "शनिवासरः"];
   const SA_MONTHS = ["जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितम्बर", "अक्तूबर", "नवम्बर", "दिसम्बर"];
   const toDevanagariDigits = (val) => String(val).replace(/\d/g, (d) => "०१२३४५६७८९"[Number(d)]);
@@ -96,13 +98,12 @@
     }
     const loc = t("locale");
     try {
-      const formatted = new Intl.DateTimeFormat(loc, {
+      $("localizedDate").textContent = new Intl.DateTimeFormat(loc, {
         weekday: "long",
         day: "numeric",
         month: "long",
         year: "numeric"
       }).format(now);
-      $("localizedDate").textContent = formatted;
     } catch (_) {
       $("localizedDate").textContent = now.toDateString();
     }
@@ -125,6 +126,9 @@
     updateLocalizedDate();
     renderSnippets();
     runPrivacyCheck();
+    if (lastReleaseState === "offline") {
+      $("releaseStatusBox").textContent = t("releaseOffline");
+    }
   }
 
   function applyTheme(theme) {
@@ -134,6 +138,41 @@
     document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-theme-btn") === currentTheme);
     });
+  }
+
+  // Live GitHub Releases Status Card
+  let lastReleaseState = "loading";
+  async function loadLatestRelease() {
+    const box = $("releaseStatusBox");
+    const apkLink = $("latestApkLink");
+    try {
+      const resp = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const assets = Array.isArray(data.assets) ? data.assets : [];
+      const apkAsset = assets.find((a) => a.name && a.name.endsWith(".apk"));
+      const sumAsset = assets.find((a) => a.name === "SHA256SUMS.txt");
+      lastReleaseState = "ok";
+      box.className = "status-box status-ok";
+      const lines = [
+        `Tag: ${escapeHtml(data.tag_name || "unknown")}`,
+        `Published: ${escapeHtml(data.published_at ? new Date(data.published_at).toLocaleString(t("locale")) : "—")}`,
+        apkAsset ? `APK: ${escapeHtml(apkAsset.name)} (${Math.round((apkAsset.size || 0) / (1024 * 1024))} MB)` : `APK: see release page`
+      ];
+      let html = lines.join("\n");
+      if (apkAsset && apkAsset.browser_download_url) {
+        apkLink.href = apkAsset.browser_download_url;
+        html += `\n<a href="${escapeHtml(apkAsset.browser_download_url)}" target="_blank" rel="noopener">${escapeHtml(apkAsset.name)}</a>`;
+      }
+      if (sumAsset && sumAsset.browser_download_url) {
+        html += `  |  <a href="${escapeHtml(sumAsset.browser_download_url)}" target="_blank" rel="noopener">${escapeHtml(t("releaseChecksumLink"))}</a>`;
+      }
+      box.innerHTML = html;
+    } catch (_) {
+      lastReleaseState = "offline";
+      box.className = "status-box";
+      box.textContent = t("releaseOffline");
+    }
   }
 
   // Tabs
@@ -288,6 +327,7 @@
     const snippets = await dbGetAll();
     const payload = {
       app: "shri-anveshaka-pwa",
+      engine: "chromium-desktop-android",
       exportedAt: new Date().toISOString(),
       lang: currentLang,
       theme: currentTheme,
@@ -324,7 +364,46 @@
     e.target.value = "";
   });
 
-  // WebExtension manifest.json Validator & GeckoView Auditor
+  // Offline Chrome / Edge Store ID -> Direct .crx URL Resolver
+  function resolveCrxUrl() {
+    const raw = $("crxInput").value.trim();
+    const out = $("crxOutput");
+    if (!raw) {
+      out.className = "status-box";
+      out.textContent = "Paste a Chrome Web Store URL, Edge Add-ons URL, or 32-character ID ([a-p]{32}).";
+      return;
+    }
+    const idMatch = raw.match(/\b([a-p]{32})\b/);
+    if (!idMatch) {
+      out.className = "status-box status-err";
+      out.textContent = "No valid 32-character extension ID ([a-p]{32}) found in input.";
+      return;
+    }
+    const id = idMatch[1];
+    const isEdge = /microsoftedge\.microsoft\.com|edge\.microsoft\.com/i.test(raw);
+    const chromeUrl = `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=${PINNED_CHROMIUM}&acceptformat=crx2,crx3&x=id%3D${id}%26uc`;
+    const edgeUrl = `https://edge.microsoft.com/extensionwebstorebase/v1/crx?response=redirect&x=id%3D${id}%26installsource%3Dondemand%26uc`;
+    out.className = "status-box status-ok";
+    out.innerHTML =
+      `<strong>Extension ID:</strong> <code>${escapeHtml(id)}</code>\n` +
+      `<strong>Detected Store:</strong> ${isEdge ? "Microsoft Edge Add-ons" : "Chrome Web Store"}\n\n` +
+      `<strong>${isEdge ? "Primary (Edge .crx)" : "Primary (Chrome .crx)"}:</strong>\n` +
+      `<a href="${escapeHtml(isEdge ? edgeUrl : chromeUrl)}" target="_blank" rel="noopener">${escapeHtml(isEdge ? edgeUrl : chromeUrl)}</a>\n\n` +
+      `<strong>Alternate Mirror:</strong>\n` +
+      `<a href="${escapeHtml(isEdge ? chromeUrl : edgeUrl)}" target="_blank" rel="noopener">${escapeHtml(isEdge ? chromeUrl : edgeUrl)}</a>`;
+  }
+
+  $("crxResolveBtn").addEventListener("click", resolveCrxUrl);
+  $("crxSampleChromeBtn").addEventListener("click", () => {
+    $("crxInput").value = "cjpalhdlnbpafiamejdnhcphjbkeiagm";
+    resolveCrxUrl();
+  });
+  $("crxSampleEdgeBtn").addEventListener("click", () => {
+    $("crxInput").value = "https://microsoftedge.microsoft.com/addons/detail/ublock-origin/odfafepnkmbhccpbejgmiehpchacaeak";
+    resolveCrxUrl();
+  });
+
+  // Cross-Store WebExtension manifest.json Validator
   const HIGH_RISK_PERMS = new Set([
     "<all_urls>", "webRequestBlocking", "debugger", "nativeMessaging",
     "proxy", "cookies", "browsingData", "management", "privacy"
@@ -361,19 +440,14 @@
 
     if (![2, 3].includes(mv)) errors.push(`Invalid manifest_version: ${mv} (expected 2 or 3).`);
     if (!obj.name || !obj.version) errors.push("Missing required fields: name and/or version.");
-
-    const geckoId = obj.browser_specific_settings?.gecko?.id || obj.applications?.gecko?.id;
-    if (!geckoId) {
-      warnings.push("Missing browser_specific_settings.gecko.id (required for AMO/GeckoView installs).");
+    if (mv === 2) {
+      warnings.push("Manifest V2 is deprecated on Chrome Web Store; works sideloaded via .crx/.zip/unpacked on Shri Anveshaka.");
     }
-    if (mv === 3 && obj.background?.service_worker && !obj.background?.scripts) {
-      warnings.push("MV3 defines background.service_worker without background.scripts event-page fallback for Firefox/GeckoView.");
+    if (mv === 3 && obj.background?.scripts && !obj.background?.service_worker) {
+      warnings.push("MV3 defines background.scripts without background.service_worker required by Chrome & Edge stores.");
     }
-    if (obj.side_panel || uniquePerms.includes("sidePanel")) {
-      warnings.push("Chrome sidePanel API differs from Firefox/GeckoView sidebar_action / popup.");
-    }
-    if (uniquePerms.includes("offscreen")) {
-      warnings.push("Chrome offscreen API is not supported on Firefox/GeckoView.");
+    if (obj.chrome_url_overrides) {
+      warnings.push("Overrides default Chrome pages (newtab/history/bookmarks) — verify expected UX on mobile.");
     }
     if (highRisk.length) {
       warnings.push(`Sensitive permissions detected: ${highRisk.join(", ")}`);
@@ -384,26 +458,26 @@
 
     reportBox.className = `status-box ${errors.length ? "status-err" : warnings.length ? "status-warn" : "status-ok"}`;
     reportBox.innerHTML =
-      `<strong>${escapeHtml(t("valResult"))}: ${escapeHtml(status)}</strong><br>` +
-      `Name: ${escapeHtml(obj.name || "—")} | Version: ${escapeHtml(obj.version || "—")} | MV${escapeHtml(mv || "?")} | Risk: <strong>${escapeHtml(risk)}</strong><br>` +
-      `Gecko ID: <code>${escapeHtml(geckoId || "missing")}</code><br>` +
+      `<strong>${escapeHtml(t("valResult"))}: ${escapeHtml(status)}</strong>\n` +
+      `Name: ${escapeHtml(obj.name || "—")} | Version: ${escapeHtml(obj.version || "—")} | MV${escapeHtml(mv || "?")} | Risk: <strong>${escapeHtml(risk)}</strong>\n` +
+      `Chrome Web Store: ${mv === 3 && !errors.length ? "Ready" : "Check warnings"} | Edge Add-ons: ${mv === 3 && !errors.length ? "Ready" : "Check warnings"}\n` +
       `Permissions (${uniquePerms.length}): <code>${escapeHtml(uniquePerms.join(", ") || "none")}</code>` +
-      (errors.length ? `<br><br><strong>Errors:</strong><ul>${errors.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>` : "") +
-      (warnings.length ? `<br><br><strong>Warnings:</strong><ul>${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>` : "");
+      (errors.length ? `\n\nErrors:\n- ${errors.map(escapeHtml).join("\n- ")}` : "") +
+      (warnings.length ? `\n\nWarnings:\n- ${warnings.map(escapeHtml).join("\n- ")}` : "");
   }
 
   $("valRunBtn").addEventListener("click", validateManifest);
   $("valSampleBtn").addEventListener("click", () => {
     $("valInput").value = JSON.stringify({
       manifest_version: 3,
-      name: "Sample Cross-Browser Guard",
+      name: "Shri DevTools Helper",
       version: "1.2.0",
-      browser_specific_settings: {
-        gecko: { id: "guard@example.org", strict_min_version: "128.0" }
-      },
+      description: "Cross-store MV3 extension for Chrome Web Store, Edge Add-ons, and Chromium Desktop-Android.",
       background: {
-        service_worker: "sw.js",
-        scripts: ["sw.js"]
+        service_worker: "sw.js"
+      },
+      action: {
+        default_title: "Inspect"
       },
       permissions: ["storage", "activeTab"],
       host_permissions: ["https://example.org/*"]
@@ -516,7 +590,7 @@
         }
       }
       out.className = "status-box status-ok";
-      out.innerHTML = `Matches (${matches.length}): ${escapeHtml(matches.join(", ") || "none")}<br><div style="margin-top:6px">${highlighted}</div>`;
+      out.innerHTML = `Matches (${matches.length}): ${escapeHtml(matches.join(", ") || "none")}\n\n${highlighted}`;
     } catch (e) {
       out.className = "status-box status-err";
       out.textContent = e.message;
@@ -565,6 +639,7 @@
   // Initialize
   applyTheme(currentTheme);
   applyLanguage(currentLang);
+  loadLatestRelease();
   runPlayground();
   runRegex();
   validateManifest();

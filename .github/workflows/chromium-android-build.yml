@@ -1,0 +1,169 @@
+name: Chromium Desktop-Android Build & Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Build stage number (1 = initial fetch, 2+ = resume checkpoint)"
+        required: false
+        default: "1"
+        type: string
+      target_cpu:
+        description: "Target CPU architecture"
+        required: false
+        default: "arm64"
+        type: choice
+        options:
+          - arm64
+          - arm
+          - x64
+      checkpoint_run_id:
+        description: "Previous workflow run ID holding zstd checkpoint chunks (optional)"
+        required: false
+        default: ""
+        type: string
+  workflow_call:
+    inputs:
+      stage:
+        required: false
+        default: "1"
+        type: string
+      target_cpu:
+        required: false
+        default: "arm64"
+        type: string
+      checkpoint_run_id:
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: chromium-desktop-android-${{ inputs.target_cpu || 'arm64' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Stage ${{ inputs.stage || '1' }} (${{ inputs.target_cpu || 'arm64' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+
+    env:
+      CHROMIUM_WORK_DIR: /mnt/chromium-build
+      TARGET_CPU: ${{ inputs.target_cpu || 'arm64' }}
+      STAGE_BUDGET_SECONDS: "17100"
+      CHECKPOINT_CHUNK_SIZE: "1500M"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Load pinned Chromium version
+        id: pin
+        run: |
+          source chromium/chromium.pin
+          echo "version=${CHROMIUM_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "milestone=${CHROMIUM_MILESTONE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install compression & packaging utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends zstd jq python3 curl unzip
+
+      - name: Prepare build workspace & reclaim disk space
+        run: |
+          sudo mkdir -p "${CHROMIUM_WORK_DIR}"
+          sudo chown -R "$(id -u):$(id -g)" "${CHROMIUM_WORK_DIR}"
+          bash chromium/ci/stage.sh reclaim
+
+      - name: Restore previous stage checkpoint (if resuming)
+        if: inputs.checkpoint_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chromium-checkpoint-${{ inputs.target_cpu || 'arm64' }}-stage-*
+          merge-multiple: true
+          path: ${{ env.CHROMIUM_WORK_DIR }}/checkpoint
+          run-id: ${{ inputs.checkpoint_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stage 1 — Fetch Chromium Desktop-Android, apply patches & gn gen
+        run: |
+          bash chromium/ci/stage.sh fetch
+          if [[ -d "${CHROMIUM_WORK_DIR}/checkpoint" ]]; then
+            bash chromium/ci/stage.sh restore "${CHROMIUM_WORK_DIR}/checkpoint"
+          fi
+
+      - name: Compile chrome_public_apk with autoninja (~4h45m budget)
+        id: compile
+        run: bash chromium/ci/stage.sh compile
+
+      - name: Pack & upload zstd checkpoint chunks (when stage budget reached)
+        if: steps.compile.outputs.BUILD_COMPLETE != 'true'
+        run: bash chromium/ci/stage.sh pack
+
+      - name: Upload checkpoint chunks artifact
+        if: steps.compile.outputs.BUILD_COMPLETE != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-checkpoint-${{ inputs.target_cpu || 'arm64' }}-stage-${{ inputs.stage || '1' }}
+          path: ${{ env.CHROMIUM_WORK_DIR }}/checkpoint/out-release.tar.zst.part-*
+          compression-level: 0
+          retention-days: 7
+
+      - name: Automatically dispatch next build stage
+        if: steps.compile.outputs.BUILD_COMPLETE != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NEXT_STAGE=$(( ${{ inputs.stage || '1' }} + 1 ))
+          if [[ "${NEXT_STAGE}" -gt 8 ]]; then
+            echo "::error::Exceeded maximum 8 build stages without completing."
+            exit 1
+          fi
+          gh workflow run chromium-android-build.yml \
+            --ref "${GITHUB_REF_NAME}" \
+            -f stage="${NEXT_STAGE}" \
+            -f target_cpu="${TARGET_CPU}" \
+            -f checkpoint_run_id="${GITHUB_RUN_ID}"
+
+      - name: Zipalign, sign APK & generate SHA256SUMS.txt
+        if: steps.compile.outputs.BUILD_COMPLETE == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash chromium/ci/stage.sh sign
+
+      - name: Upload signed APK & checksum artifact
+        if: steps.compile.outputs.BUILD_COMPLETE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShriAnveshaka-${{ steps.pin.outputs.version }}-${{ inputs.target_cpu || 'arm64' }}
+          path: |
+            dist/ShriAnveshaka-*.apk
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release v${{ steps.pin.outputs.version }}
+        if: steps.compile.outputs.BUILD_COMPLETE == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.pin.outputs.version }}
+          name: Shri Anveshaka v${{ steps.pin.outputs.version }} (Chromium Desktop-Android)
+          files: |
+            dist/ShriAnveshaka-*.apk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
+          body: |
+            **Shri Anveshaka (`श्री अन्वेषक | श्री अन्वेषकः`)** — built on upstream **Chromium Desktop-Android `${{ steps.pin.outputs.version }}`** (`is_desktop_android = true`).
+
+            - Native **full Chrome DevTools** (split-screen on tablets, dedicated tab on phones)
+            - Native **Chrome Web Store + Microsoft Edge Add-ons** (`.crx` / `.zip` / unpacked)
+            - Hardened privacy defaults, zero telemetry, 1-tap Session Purge
+            - Verify integrity locally using `SHA256SUMS.txt` or the [Web Companion PWA](https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/)
+
+            *A Shriradhakrishnasharnam Informatics Initiative · Licensed under GNU AGPLv3 (upstream Chromium: BSD-3-Clause).*

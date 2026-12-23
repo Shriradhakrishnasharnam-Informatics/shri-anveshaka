@@ -6,7 +6,7 @@
  * See LICENSE for full AGPLv3 terms and NOTICE for trademark & commercial licensing.
  */
 
-const CACHE_VERSION = "shri-anveshaka-v1.0.1";
+const CACHE_VERSION = "shri-anveshaka-v2.0.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -14,7 +14,8 @@ const CORE_ASSETS = [
   "./i18n.js",
   "./app.js",
   "./favicon.svg",
-  "./manifest.json"
+  "./manifest.json",
+  "./obtainium-shri-anveshaka.json"
 ];
 
 self.addEventListener("install", (event) => {

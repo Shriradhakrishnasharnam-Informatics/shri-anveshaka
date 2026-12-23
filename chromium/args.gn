@@ -1,0 +1,45 @@
+# Shri Anveshaka — Chromium Desktop-Android Release GN Build Arguments
+# Shriradhakrishnasharnam Informatics — GNU AGPLv3 (Upstream Chromium: BSD-3-Clause)
+
+# Target platform & architecture (overridden via CI matrix for arm / x64 builds)
+target_os = "android"
+target_cpu = "arm64"
+
+# Desktop-Android: compiles Chromium's native desktop extensions stack,
+# chrome://extensions, toolbar extension popups, desktop tab strip, and full
+# native Chrome DevTools frontend directly into the Android APK.
+is_desktop_android = true
+enable_extensions = true
+enable_extensions_core = true
+enable_nacl = false
+
+# Release optimization & CI runner memory/disk discipline
+is_official_build = true
+is_debug = false
+dcheck_always_on = false
+is_component_build = false
+symbol_level = 0
+blink_symbol_level = 0
+enable_stripping = true
+
+# Web media compatibility
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# Zero Google telemetry, reporting, or proprietary API keys
+google_api_key = ""
+google_default_client_id = ""
+google_default_client_secret = ""
+use_official_google_api_keys = false
+enable_reporting = false
+enable_remoting = false
+safe_browsing_mode = 0
+
+# Branding & Android package identity (applied alongside 01-branding-trilingual.patch)
+android_channel = "stable"
+chrome_public_manifest_package = "in.shriradhakrishnasharnam.anveshaka"
+chrome_public_display_name = "Shri Anveshaka"
+default_min_sdk_version = 26
+
+# Keep Chrome DevTools frontend bundled locally for offline inspection
+devtools_skip_typecheck = true

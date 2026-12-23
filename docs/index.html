@@ -25,7 +25,7 @@
       <img src="./favicon.svg" alt="श्री" />
       <div>
         <h1 class="brand-title" data-i18n="appName">Shri Anveshaka</h1>
-        <p class="brand-sub" data-i18n="tagline">Privacy-Hardened GeckoView Browser &amp; Offline Developer Toolkit</p>
+        <p class="brand-sub" data-i18n="tagline">Chromium Desktop-Android Browser &amp; Offline Developer Toolkit</p>
       </div>
     </div>
 
@@ -47,23 +47,26 @@
   <nav class="nav-tabs" role="tablist">
     <button class="nav-tab active" data-tab="portal" role="tab" type="button" data-i18n="tabPortal">Portal &amp; APK</button>
     <button class="nav-tab" data-tab="playground" role="tab" type="button" data-i18n="tabPlayground">Live Playground</button>
-    <button class="nav-tab" data-tab="validator" role="tab" type="button" data-i18n="tabValidator">Extension Validator</button>
+    <button class="nav-tab" data-tab="validator" role="tab" type="button" data-i18n="tabValidator">Extensions &amp; CRX</button>
     <button class="nav-tab" data-tab="utils" role="tab" type="button" data-i18n="tabUtils">Dev Utilities</button>
   </nav>
 
   <main class="container">
-    <!-- TAB 1: PORTAL & APK RELEASE HUB -->
+    <!-- TAB 1: PORTAL, LIVE RELEASE & OBTAINIUM HUB -->
     <section id="panel-portal" class="panel active">
       <div class="hero">
         <div class="badges">
-          <span class="badge">Mozilla GeckoView</span>
+          <span class="badge">Chromium Desktop-Android</span>
+          <span class="badge">Chrome + Edge (.crx)</span>
           <span class="badge" data-i18n="offlineBadge">100% Offline-Ready</span>
           <span class="badge" data-i18n="zeroTelemetry">Zero Ads · Zero Trackers · Zero Login Walls</span>
         </div>
-        <h2 data-i18n="heroTitle">Shri Anveshaka for Android, Tablets &amp; Web</h2>
+        <h2 data-i18n="heroTitle">Shri Anveshaka — Chromium Desktop-Android</h2>
         <p data-i18n="heroDesc"></p>
         <div class="btn-row">
-          <a class="btn btn-primary" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka/releases" target="_blank" rel="noopener" data-i18n="btnDownloadApk">Download Latest APK</a>
+          <a id="latestApkLink" class="btn btn-primary" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka/releases" target="_blank" rel="noopener" data-i18n="btnDownloadApk">Download Latest APK</a>
+          <a class="btn btn-primary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka" target="_blank" rel="noopener" data-i18n="btnObtainium">Get Background Auto-Updates via Obtainium</a>
+          <a class="btn" href="./obtainium-shri-anveshaka.json" download data-i18n="btnObtainiumJson">Obtainium Config (.json)</a>
           <a class="btn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka/actions" target="_blank" rel="noopener" data-i18n="btnViewWorkflow">GitHub Actions Builds</a>
           <a class="btn" href="https://github.com/Shriradhakrishnasharnam-Informatics/shri-anveshaka" target="_blank" rel="noopener" data-i18n="btnOpenRepo">View Source (AGPLv3)</a>
           <button id="btnExportBackup" class="btn" type="button" data-i18n="btnExportBackup">Export JSON Backup</button>
@@ -73,12 +76,17 @@
       </div>
 
       <div class="card">
+        <h3 data-i18n="releaseCardTitle">Latest Release Status</h3>
+        <div id="releaseStatusBox" class="status-box" data-i18n="releaseLoading">Checking GitHub Releases API…</div>
+      </div>
+
+      <div class="card">
         <h3 data-i18n="verifierTitle">APK SHA-256 Checksum Verifier (Local &amp; Private)</h3>
         <p data-i18n="verifierDesc"></p>
         <div class="grid-2">
           <div>
             <label for="apkFileInput" data-i18n="dropApkHint">Choose or drop APK file to verify locally</label>
-            <input id="apkFileInput" type="file" accept=".apk,.zip,.xpi" />
+            <input id="apkFileInput" type="file" accept=".apk,.zip,.crx" />
           </div>
           <div>
             <label for="expectedHashInput" data-i18n="expectedHashLabel">Expected SHA-256 Hex</label>
@@ -89,7 +97,7 @@
       </div>
 
       <div class="card">
-        <h3 data-i18n="archTitle">Privacy &amp; Engineering Architecture</h3>
+        <h3 data-i18n="archTitle">Chromium Desktop-Android Architecture</h3>
         <div class="grid-4">
           <div class="arch-card">
             <h4 data-i18n="arch1Title"></h4>
@@ -154,10 +162,23 @@ document.getElementById("demoBtn").onclick = () => {
       </div>
     </section>
 
-    <!-- TAB 3: WEBEXTENSION VALIDATOR -->
+    <!-- TAB 3: CROSS-STORE EXTENSION VALIDATOR & .CRX RESOLVER -->
     <section id="panel-validator" class="panel">
       <div class="card">
-        <h3 data-i18n="valTitle">WebExtension manifest.json Validator &amp; GeckoView Checker</h3>
+        <h3 data-i18n="crxTitle">Chrome / Edge Store ID → Direct .crx URL Resolver</h3>
+        <p data-i18n="crxDesc"></p>
+        <label for="crxInput" data-i18n="crxInputLabel">Store URL or 32-character Extension ID</label>
+        <input id="crxInput" type="text" placeholder="e.g. cjpalhdlnbpafiamejdnhcphjbkeiagm or Edge Add-ons URL" />
+        <div class="btn-row">
+          <button id="crxResolveBtn" class="btn btn-primary" type="button" data-i18n="crxResolveBtn">Resolve Direct .crx URL</button>
+          <button id="crxSampleChromeBtn" class="btn" type="button" data-i18n="crxSampleChrome">Sample Chrome ID</button>
+          <button id="crxSampleEdgeBtn" class="btn" type="button" data-i18n="crxSampleEdge">Sample Edge URL</button>
+        </div>
+        <div id="crxOutput" class="status-box"></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="valTitle">Cross-Store WebExtension manifest.json Validator</h3>
         <p data-i18n="valDesc"></p>
         <div class="btn-row" style="margin-bottom:10px">
           <button id="valRunBtn" class="btn btn-primary" type="button" data-i18n="valBtnValidate">Validate &amp; Audit</button>

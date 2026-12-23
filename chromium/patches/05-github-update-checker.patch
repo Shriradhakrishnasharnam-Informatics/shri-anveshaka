@@ -1,0 +1,91 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 05/05] Opt-in zero-telemetry GitHub Releases update checker
+
+Adds ShriUpdateChecker for Settings / About with an opt-in weekly check toggle
+querying the official GitHub Releases API for newer v<CHROMIUM_VERSION> APKs
+and SHA256SUMS.txt checksum verification links.
+
+License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
+---
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/about/ShriUpdateChecker.java
+@@ -0,0 +1,79 @@
++// Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
++// Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++package org.chromium.chrome.browser.about;
++
++import org.json.JSONArray;
++import org.json.JSONObject;
++
++import java.io.BufferedReader;
++import java.io.InputStreamReader;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++
++/**
++ * Opt-in, zero-telemetry update checker querying only the official GitHub
++ * Releases API endpoint for newer Shri Anveshaka APK releases.
++ */
++public final class ShriUpdateChecker {
++    public static final String RELEASES_API_URL =
++            "https://api.github.com/repos/Shriradhakrishnasharnam-Informatics/shri-anveshaka/releases/latest";
++    public static final long WEEKLY_CHECK_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L;
++
++    private ShriUpdateChecker() {}
++
++    public static final class ReleaseInfo {
++        public final String tagName;
++        public final String apkDownloadUrl;
++        public final String checksumUrl;
++        public final String htmlUrl;
++
++        public ReleaseInfo(String tagName, String apkDownloadUrl, String checksumUrl, String htmlUrl) {
++            this.tagName = tagName;
++            this.apkDownloadUrl = apkDownloadUrl;
++            this.checksumUrl = checksumUrl;
++            this.htmlUrl = htmlUrl;
++        }
++    }
++
++    public static ReleaseInfo fetchLatestRelease() throws Exception {
++        HttpURLConnection conn = (HttpURLConnection) new URL(RELEASES_API_URL).openConnection();
++        conn.setConnectTimeout(10000);
++        conn.setReadTimeout(10000);
++        conn.setRequestProperty("Accept", "application/vnd.github+json");
++        conn.setRequestProperty("User-Agent", "ShriAnveshaka-UpdateChecker");
++        try {
++            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
++                return null;
++            }
++            StringBuilder sb = new StringBuilder();
++            try (BufferedReader reader = new BufferedReader(
++                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
++                String line;
++                while ((line = reader.readLine()) != null) {
++                    sb.append(line);
++                }
++            }
++            JSONObject root = new JSONObject(sb.toString());
++            String tag = root.optString("tag_name", "");
++            String htmlUrl = root.optString("html_url", "");
++            String apkUrl = "";
++            String checksumUrl = "";
++            JSONArray assets = root.optJSONArray("assets");
++            if (assets != null) {
++                for (int i = 0; i < assets.length(); i++) {
++                    JSONObject asset = assets.getJSONObject(i);
++                    String name = asset.optString("name", "");
++                    String url = asset.optString("browser_download_url", "");
++                    if (name.endsWith(".apk")) apkUrl = url;
++                    if (name.equals("SHA256SUMS.txt")) checksumUrl = url;
++                }
++            }
++            return new ReleaseInfo(tag, apkUrl, checksumUrl, htmlUrl);
++        } finally {
++            conn.disconnect();
++        }
++    }
++}

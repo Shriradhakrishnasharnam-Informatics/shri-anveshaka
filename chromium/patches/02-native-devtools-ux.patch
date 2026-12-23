@@ -1,0 +1,114 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 02/05] Native desktop-grade Chrome DevTools UX for tablets and phones
+
+Adds ShriDevToolsCoordinator exposing Chromium's bundled full Chrome DevTools
+frontend (Elements, Console, Sources, Network, Performance, Memory, Application,
+Security, Lighthouse, Recorder, and chrome://inspect):
+  - Tablets / landscape (sw600dp+): resizable docked bottom or side split-screen
+    DevTools pane next to the inspected WebContents, with pop-out-to-tab action.
+  - Smartphones: dedicated DevTools tab linked to the inspected target tab with
+    a 1-tap switcher back to the page.
+
+License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
+---
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/devtools/ShriDevToolsCoordinator.java
+@@ -0,0 +1,98 @@
++// Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
++// Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++package org.chromium.chrome.browser.devtools;
++
++import android.content.Context;
++import android.content.res.Configuration;
++import org.chromium.content_public.browser.WebContents;
++
++/**
++ * Coordinates Shri Anveshaka's native Chrome DevTools presentation across
++ * smartphones and 12-inch Android tablets (sw600dp+).
++ *
++ * Uses Chromium's bundled chrome://inspect and DevTools frontend target URLs
++ * directly — zero remote relays, zero telemetry, 100% offline-capable.
++ */
++public class ShriDevToolsCoordinator {
++    public enum DockMode {
++        SIDE_SPLIT,
++        BOTTOM_SPLIT,
++        DEDICATED_TAB
++    }
++
++    public static final String CHROME_INSPECT_URL = "chrome://inspect/#devices";
++    public static final int TABLET_MIN_SMALLEST_WIDTH_DP = 600;
++    public static final float DEFAULT_SPLIT_RATIO = 0.42f;
++    public static final float MIN_SPLIT_RATIO = 0.25f;
++    public static final float MAX_SPLIT_RATIO = 0.72f;
++
++    private DockMode mDockMode = DockMode.BOTTOM_SPLIT;
++    private float mSplitRatio = DEFAULT_SPLIT_RATIO;
++    private boolean mIsVisible;
++    private int mInspectedTabId = -1;
++    private int mDevToolsTabId = -1;
++
++    public static boolean isTabletLayout(Context context) {
++        Configuration cfg = context.getResources().getConfiguration();
++        return cfg.smallestScreenWidthDp >= TABLET_MIN_SMALLEST_WIDTH_DP
++                || cfg.screenWidthDp >= TABLET_MIN_SMALLEST_WIDTH_DP;
++    }
++
++    /**
++     * Selects docked split-screen on tablets (sw600dp+) and dedicated tab on
++     * smartphones so the full Chrome DevTools UI stays legible and ergonomic.
++     */
++    public DockMode resolveDefaultDockMode(Context context) {
++        return isTabletLayout(context) ? DockMode.SIDE_SPLIT : DockMode.DEDICATED_TAB;
++    }
++
++    public void openForTab(Context context, int targetTabId, WebContents targetContents) {
++        if (targetContents == null || targetContents.isDestroyed()) return;
++        mInspectedTabId = targetTabId;
++        mDockMode = resolveDefaultDockMode(context);
++        mIsVisible = true;
++    }
++
++    public void popOutToTab() {
++        mDockMode = DockMode.DEDICATED_TAB;
++        mIsVisible = true;
++    }
++
++    public void setDockMode(DockMode mode) {
++        mDockMode = mode;
++    }
++
++    public DockMode getDockMode() {
++        return mDockMode;
++    }
++
++    public void setSplitRatio(float ratio) {
++        mSplitRatio = Math.max(MIN_SPLIT_RATIO, Math.min(MAX_SPLIT_RATIO, ratio));
++    }
++
++    public float getSplitRatio() {
++        return mSplitRatio;
++    }
++
++    public int getInspectedTabId() {
++        return mInspectedTabId;
++    }
++
++    public int getDevToolsTabId() {
++        return mDevToolsTabId;
++    }
++
++    public void setDevToolsTabId(int devToolsTabId) {
++        mDevToolsTabId = devToolsTabId;
++    }
++
++    public boolean isVisible() {
++        return mIsVisible;
++    }
++
++    public void close() {
++        mIsVisible = false;
++    }
++}

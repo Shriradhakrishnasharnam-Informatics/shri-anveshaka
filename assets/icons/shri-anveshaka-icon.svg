@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Shri Anveshaka">
+  <defs>
+    <linearGradient id="shriBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF8F00"/>
+      <stop offset="52%" stop-color="#D84315"/>
+      <stop offset="100%" stop-color="#880E4F"/>
+    </linearGradient>
+    <filter id="softGlow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#4A0028" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="url(#shriBg)" stroke="#FFD54F" stroke-width="24"/>
+  <rect x="52" y="52" width="408" height="408" rx="88" ry="88" fill="none" stroke="#FFD54F" stroke-opacity="0.35" stroke-width="6"/>
+  <text x="256" y="336" text-anchor="middle" font-family="'Noto Serif Devanagari', 'Noto Sans Devanagari', 'Kohinoor Devanagari', serif" font-size="256" font-weight="700" fill="#FFF8E1" filter="url(#softGlow)">श्री</text>
+</svg>

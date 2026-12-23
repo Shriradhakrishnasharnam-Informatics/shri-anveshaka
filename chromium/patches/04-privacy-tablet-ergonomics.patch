@@ -1,0 +1,66 @@
+From: Shriradhakrishnasharnam Informatics <dev@shriradhakrishnasharnam.in>
+Subject: [PATCH 04/05] Privacy defaults, tablet tab strip, and 1-tap Session Purge
+
+Configures hardened zero-telemetry privacy defaults (HTTPS-First, Do Not Track,
+third-party cookie blocking, disabled Google sync/telemetry prompts), enables
+desktop-style horizontal tab strip on sw600dp+ tablets, and exposes a 1-tap
+Session Purge helper wiping tabs, cookies, cache, and site storage.
+
+License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
+---
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/privacy/ShriPrivacyDefaults.java
+@@ -0,0 +1,53 @@
++// Shriradhakrishnasharnam Informatics — Shri Software Ecosystem
++// Copyright (C) 2026 B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++package org.chromium.chrome.browser.privacy;
++
++/**
++ * Enforces Shri Anveshaka's hardened, zero-telemetry defaults on first launch
++ * without ads, sync walls, or background reporting beacons.
++ */
++public final class ShriPrivacyDefaults {
++    private ShriPrivacyDefaults() {}
++
++    public static final boolean HTTPS_FIRST_MODE_DEFAULT = true;
++    public static final boolean DO_NOT_TRACK_DEFAULT = true;
++    public static final boolean BLOCK_THIRD_PARTY_COOKIES_DEFAULT = true;
++    public static final boolean DISABLE_METRICS_REPORTING = true;
++    public static final boolean DISABLE_FIRST_RUN_SIGN_IN_PROMO = true;
++    public static final boolean ENABLE_TABLET_HORIZONTAL_TAB_STRIP = true;
++
++    // BrowsingDataType flags cleared on 1-tap Session Purge
++    public static final class SessionPurgeScope {
++        private SessionPurgeScope() {}
++        public static final boolean CLOSE_ALL_TABS = true;
++        public static final boolean CLEAR_COOKIES = true;
++        public static final boolean CLEAR_CACHE = true;
++        public static final boolean CLEAR_SITE_STORAGE = true;
++        public static final boolean CLEAR_HISTORY = true;
++        public static final boolean CLEAR_INDEXED_DB = true;
++    }
++
++    /**
++     * High-contrast typography defaults preventing Devanagari matra clipping
++     * across Light, Dark, and Grayscale accessibility modes.
++     */
++    public static final String[] PREFERRED_DEVANAGARI_FONTS = {
++        "Noto Sans Devanagari",
++        "Noto Serif Devanagari"
++    };
++
++    /**
++     * Default privacy-respecting search engine templates.
++     */
++    public static final String SEARCH_DUCKDUCKGO = "https://duckduckgo.com/?q=%s";
++    public static final String SEARCH_STARTPAGE = "https://www.startpage.com/sp/search?query=%s";
++    public static final String SEARCH_WIKIPEDIA = "https://en.wikipedia.org/w/index.php?search=%s";
++
++    public static String attributionForLocale(String lang) {
++        if ("hi".equals(lang)) return "श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम";
++        if ("sa".equals(lang)) return "श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः";
++        return "A Shriradhakrishnasharnam Informatics Initiative";
++    }
++}

@@ -4,11 +4,14 @@
 
 ---
 
-## 1. OPEN-SOURCE LICENSE (GNU AGPLv3)
+## 1. OPEN-SOURCE LICENSE (GNU AGPLv3) & UPSTREAM CHROMIUM ATTRIBUTION
 
 This software is free and open-source software, licensed under the **GNU Affero General Public License, Version 3.0 (GNU AGPLv3)**, or (at your option) any later version. The complete verbatim license text is provided in the accompanying [`LICENSE`](./LICENSE) file or at <https://www.gnu.org/licenses/agpl-3.0.en.html>.
 
 Under GNU AGPLv3, any modified version or network-hosted deployment (including web applications and Progressive Web Apps) must prominently provide all users with access to the complete Corresponding Source under GNU AGPLv3.
+
+### Upstream Chromium Attribution (BSD-3-Clause)
+Shri Anveshaka's Android & Tablet browser builds fetch the upstream **Chromium** browser engine source tree at build time (not committed to this repository). Upstream Chromium source code is **Copyright The Chromium Authors** and licensed under the **BSD-3-Clause License**, which is compatible with distributing Shri Anveshaka under **GNU AGPLv3**.
 
 ---
 
@@ -25,8 +28,8 @@ Pursuant to **Section 7(e)** of the GNU Affero General Public License v3.0, this
 The following names, titles, and assets remain the exclusive property of **B. R. Shriradhakrishnasharnam / Shriradhakrishnasharnam Informatics**:
 
 - **"Shriradhakrishnasharnam Informatics"** and its trilingual initiative taglines
-- **"Shri Panchangam"**, **"Shri Pratispardha"**, **"Shri Karyalaya"**, **"Shri Vittam"**, **"Shri Aarogyam"**, **"Shri Anveshaka"**, **"Shri Sarvam"**, and all future **"Shri"** ecosystem product names
-- The Devanagari **"श्री"** emblem, saffron-vermilion badge favicon (`favicon.svg`), adaptive launcher icon, and associated iconography
+- **"Shri Panchangam"**, **"Shri Pratispardha"**, **"Shri Karyalaya"**, **"Shri Vittam"**, **"Shri Aarogyam"**, **"Shri Anveshaka"**, **"Shri Sanganaka"**, **"Shri Sadhana"**, **"Shri Sarvam"**, and all future **"Shri"** ecosystem product names
+- The Devanagari **"श्री"** emblem, saffron-vermilion badge favicon (`docs/favicon.svg`), Android adaptive/mipmap icons (`assets/icons/`), and associated iconography
 
 Third-party forks, modified builds, or independent network deployments must remove these brand assets and use distinct naming so as not to imply official affiliation, sponsorship, or endorsement by Shriradhakrishnasharnam Informatics.
 
@@ -34,7 +37,7 @@ Third-party forks, modified builds, or independent network deployments must remo
 
 ## 4. CONTRIBUTOR LICENSE AGREEMENT (CLA)
 
-All external contributions, pull requests, and localization patches submitted to any repository under **Shriradhakrishnasharnam-Informatics** are governed by the organization Contributor License Agreement (`CLA.md`) located in the [Shriradhakrishnasharnam-Informatics/.github](https://github.com/Shriradhakrishnasharnam-Informatics/.github) repository.
+All external contributions, pull requests, and localization patches submitted to any repository under **Shriradhakrishnasharnam-Informatics** are governed by the organization Contributor License Agreement ([`CLA.md`](https://github.com/Shriradhakrishnasharnam-Informatics/.github/blob/main/CLA.md)) located in the [Shriradhakrishnasharnam-Informatics/.github](https://github.com/Shriradhakrishnasharnam-Informatics/.github) repository.
 
 ---
 

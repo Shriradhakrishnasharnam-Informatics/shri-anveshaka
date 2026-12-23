@@ -1,0 +1,128 @@
+name: Auto-Update Upstream Chromium Stable
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: "Trigger build even when upstream version matches current pin"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  check-upstream:
+    name: Check ChromiumDash & Dry-Run Patches
+    runs-on: ubuntu-24.04
+    outputs:
+      should_auto_build: ${{ steps.decide.outputs.should_auto_build }}
+      update_available: ${{ steps.watch.outputs.UPDATE_AVAILABLE }}
+      update_type: ${{ steps.watch.outputs.UPDATE_TYPE }}
+      patch_health: ${{ steps.watch.outputs.PATCH_HEALTH }}
+      new_version: ${{ steps.watch.outputs.NEW_VERSION }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run upstream watcher & fast Gitiles patch dry-run
+        id: watch
+        run: bash chromium/ci/check-upstream.sh
+
+      - name: Decide minor auto-bump vs major/conflict PR
+        id: decide
+        env:
+          FORCE_BUILD: ${{ inputs.force_build || false }}
+          UPDATE_AVAILABLE: ${{ steps.watch.outputs.UPDATE_AVAILABLE }}
+          UPDATE_TYPE: ${{ steps.watch.outputs.UPDATE_TYPE }}
+          PATCH_HEALTH: ${{ steps.watch.outputs.PATCH_HEALTH }}
+          NEW_VERSION: ${{ steps.watch.outputs.NEW_VERSION }}
+          NEW_MILESTONE: ${{ steps.watch.outputs.NEW_MILESTONE }}
+          OLD_VERSION: ${{ steps.watch.outputs.OLD_VERSION }}
+          PATCH_REPORT: ${{ steps.watch.outputs.PATCH_REPORT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${FORCE_BUILD}" == "true" ]]; then
+            echo "should_auto_build=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          if [[ "${UPDATE_AVAILABLE}" != "true" ]]; then
+            echo "Already on latest Chromium Android Stable (${OLD_VERSION})."
+            echo "should_auto_build=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          # Update pin file helper
+          update_pin() {
+            sed -i "s|^CHROMIUM_VERSION=.*|CHROMIUM_VERSION=\"${NEW_VERSION}\"|" chromium/chromium.pin
+            sed -i "s|^CHROMIUM_MILESTONE=.*|CHROMIUM_MILESTONE=\"${NEW_MILESTONE}\"|" chromium/chromium.pin
+          }
+
+          if [[ "${UPDATE_TYPE}" == "minor" && "${PATCH_HEALTH}" == "ok" ]]; then
+            echo "==> Clean minor update (${OLD_VERSION} -> ${NEW_VERSION}); committing pin bump."
+            update_pin
+            git config user.name "shri-anveshaka-bot"
+            git config user.email "bot@shriradhakrishnasharnam.in"
+            git add chromium/chromium.pin
+            git commit -m "chore(chromium): bump to ${NEW_VERSION}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            echo "should_auto_build=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "==> ${UPDATE_TYPE} update or patch conflict detected; opening/updating PR."
+            BRANCH="auto-update/chromium-${NEW_VERSION}"
+            git config user.name "shri-anveshaka-bot"
+            git config user.email "bot@shriradhakrishnasharnam.in"
+            git checkout -B "${BRANCH}"
+            update_pin
+            git add chromium/chromium.pin
+            git commit -m "chore(chromium): prepare ${UPDATE_TYPE} update to ${NEW_VERSION}"
+            git push --force origin "${BRANCH}"
+
+            gh label create "chromium-update" --color "D84315" --description "Upstream Chromium Stable update review" 2>/dev/null || true
+
+            BODY=$(cat <<EOF
+          Automated upstream Chromium Stable (Android) update check detected a new release.
+
+          - **Previous version:** \`${OLD_VERSION}\`
+          - **New version:** \`${NEW_VERSION}\` (Milestone M${NEW_MILESTONE})
+          - **Update type:** \`${UPDATE_TYPE}\`
+          - **Patch dry-run status:** \`${PATCH_HEALTH}\`
+
+          ### Patch Health Dry-Run Output
+          \`\`\`text
+          ${PATCH_REPORT}
+          \`\`\`
+
+          Refresh any conflicting patches under \`chromium/patches/\` before merging and dispatching \`chromium-android-build.yml\`.
+          EOF
+          )
+
+            if gh pr view "${BRANCH}" >/dev/null 2>&1; then
+              gh pr edit "${BRANCH}" --title "chore(chromium): update to ${NEW_VERSION} (${UPDATE_TYPE})" --body "${BODY}"
+            else
+              gh pr create \
+                --base "${GITHUB_REF_NAME}" \
+                --head "${BRANCH}" \
+                --label "chromium-update" \
+                --title "chore(chromium): update to ${NEW_VERSION} (${UPDATE_TYPE})" \
+                --body "${BODY}"
+            fi
+            echo "should_auto_build=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  trigger-build:
+    name: Trigger Chromium Desktop-Android Build
+    needs: check-upstream
+    if: needs.check-upstream.outputs.should_auto_build == 'true'
+    uses: ./.github/workflows/chromium-android-build.yml
+    with:
+      stage: "1"
+      target_cpu: "arm64"
+    secrets: inherit
