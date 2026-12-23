@@ -37,7 +37,9 @@ ensure_depot_tools() {
     git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "${DEPOT_TOOLS}"
   fi
   export PATH="${DEPOT_TOOLS}:${PATH}"
-  export DEPOT_TOOLS_UPDATE=0
+  export DEPOT_TOOLS_UPDATE=1
+"$DEPOT_TOOLS_DIR/ensure_bootstrap"
+gclient --version
 }
 
 stage_fetch() {
