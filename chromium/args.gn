@@ -39,7 +39,6 @@ safe_browsing_mode = 0
 android_channel = "stable"
 chrome_public_manifest_package = "in.shriradhakrishnasharnam.anveshaka"
 chrome_public_display_name = "Shri Anveshaka"
-default_min_sdk_version = 26
 
 # Keep Chrome DevTools frontend bundled locally for offline inspection
 devtools_skip_typecheck = true
