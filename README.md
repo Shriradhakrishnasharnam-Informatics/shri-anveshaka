@@ -41,7 +41,7 @@ shri-anveshaka/
 ```
 
 ### Key Capabilities
-- **Native Full Chrome DevTools:** Bundles the genuine desktop Chrome DevTools frontend (Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse, Recorder, `chrome://inspect`). On **12-inch tablets (`sw600dp+`)**, opens as a resizable side/bottom split-screen pane with pop-out-to-tab; on **smartphones**, opens in a dedicated tab linked to the inspected page.
+- **Native Full Chrome DevTools:** Bundles the genuine desktop Chrome DevTools frontend (Elements, Console, Sources, Network, Performance, Memory, Application, Security, Lighthouse, Recorder, `chrome://inspect`). On **tablets (`sw600dp+`)**, opens as a resizable side/bottom split-screen pane with pop-out-to-tab; on **smartphones**, opens in a dedicated tab linked to the inspected page.
 - **Zero-Telemetry Privacy Hardening:** `google_api_key = ""`, `use_official_google_api_keys = false`, `enable_reporting = false`, `safe_browsing_mode = 0`, HTTPS-First, Do Not Track, third-party cookie blocking, and a 1-tap **Session Purge**.
 - **Trilingual Web Companion & Toolkit PWA (`/docs`):** Live GitHub Releases status, **Obtainium** auto-update button, client-side **SHA-256 APK Verifier**, Live HTML/CSS/JS Playground (IndexedDB + JSON backup), Cross-Store `manifest.json` Validator, **Chrome/Edge ID → Direct `.crx` URL Resolver**, and Dev Utilities — hosted at <https://shriradhakrishnasharnam-informatics.github.io/shri-anveshaka/>.
 

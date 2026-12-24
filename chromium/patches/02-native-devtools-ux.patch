@@ -26,7 +26,7 @@ License: GNU AGPLv3 (upstream Chromium: BSD-3-Clause)
 +
 +/**
 + * Coordinates Shri Anveshaka's native Chrome DevTools presentation across
-+ * smartphones and 12-inch Android tablets (sw600dp+).
++ * smartphones and Android tablets (sw600dp+).
 + *
 + * Uses Chromium's bundled chrome://inspect and DevTools frontend target URLs
 + * directly — zero remote relays, zero telemetry, 100% offline-capable.
