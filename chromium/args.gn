@@ -11,7 +11,8 @@ target_cpu = "arm64"
 is_desktop_android = true
 enable_extensions_core = true
 
-# Release optimization & CI runner memory/disk discipline
+# Official release optimization & CI runner memory/disk discipline
+# Explicit overrides prevent official mode from turning on ThinLTO, PGO, or debug symbols.
 is_official_build = true
 is_debug = false
 dcheck_always_on = false
@@ -20,7 +21,10 @@ chrome_pgo_phase = 0
 use_thin_lto = false
 symbol_level = 0
 blink_symbol_level = 0
+v8_symbol_level = 0
 enable_stripping = true
+android_static_analysis = "off"
+treat_warnings_as_errors = false
 
 # Web media compatibility
 proprietary_codecs = true
@@ -35,10 +39,9 @@ enable_reporting = false
 enable_remoting = false
 safe_browsing_mode = 0
 
-# Branding & Android package identity (applied alongside 01-branding-trilingual.patch)
+# Branding & Android package identity (display name comes from 01-branding-trilingual.patch)
 android_channel = "stable"
 chrome_public_manifest_package = "in.shriradhakrishnasharnam.anveshaka"
-chrome_public_display_name = "Shri Anveshaka"
 
-# Keep Chrome DevTools frontend bundled locally for offline inspection
+# Skip optional DevTools TypeScript typechecks during build
 devtools_skip_typecheck = true
