@@ -56,10 +56,11 @@ jobs:
       TARGET_CPU: ${{ inputs.target_cpu || 'arm64' }}
       STAGE_BUDGET_SECONDS: "17100"
       CHECKPOINT_CHUNK_SIZE: "1500M"
+      MAX_STAGES: "20"
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Load pinned Chromium version
         id: pin
@@ -81,7 +82,7 @@ jobs:
 
       - name: Restore previous stage checkpoint (if resuming)
         if: inputs.checkpoint_run_id != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: chromium-checkpoint-${{ inputs.target_cpu || 'arm64' }}-stage-*
           merge-multiple: true
@@ -106,10 +107,11 @@ jobs:
 
       - name: Upload checkpoint chunks artifact
         if: steps.compile.outputs.BUILD_COMPLETE != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: chromium-checkpoint-${{ inputs.target_cpu || 'arm64' }}-stage-${{ inputs.stage || '1' }}
           path: ${{ env.CHROMIUM_WORK_DIR }}/checkpoint/out-release.tar.zst.part-*
+          if-no-files-found: error
           compression-level: 0
           retention-days: 7
 
@@ -118,9 +120,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NEXT_STAGE=$(( ${{ inputs.stage || '1' }} + 1 ))
-          if [[ "${NEXT_STAGE}" -gt 8 ]]; then
-            echo "::error::Exceeded maximum 8 build stages without completing."
+          STAGE_NUM="${{ inputs.stage || '1' }}"
+          NEXT_STAGE=$(( STAGE_NUM + 1 ))
+          if [[ "${NEXT_STAGE}" -gt "${MAX_STAGES}" ]]; then
+            echo "::error::Exceeded maximum ${MAX_STAGES} build stages without completing."
             exit 1
           fi
           gh workflow run chromium-android-build.yml \
@@ -140,23 +143,25 @@ jobs:
 
       - name: Upload signed APK & checksum artifact
         if: steps.compile.outputs.BUILD_COMPLETE == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ShriAnveshaka-${{ steps.pin.outputs.version }}-${{ inputs.target_cpu || 'arm64' }}
           path: |
             dist/ShriAnveshaka-*.apk
             dist/SHA256SUMS.txt
+          if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release v${{ steps.pin.outputs.version }}
         if: steps.compile.outputs.BUILD_COMPLETE == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.pin.outputs.version }}
           name: Shri Anveshaka v${{ steps.pin.outputs.version }} (Chromium Desktop-Android)
           files: |
             dist/ShriAnveshaka-*.apk
             dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
             **Shri Anveshaka (`श्री अन्वेषक | श्री अन्वेषकः`)** — built on upstream **Chromium Desktop-Android `${{ steps.pin.outputs.version }}`** (`is_desktop_android = true`).
