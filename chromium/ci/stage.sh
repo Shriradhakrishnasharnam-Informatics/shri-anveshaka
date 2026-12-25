@@ -11,15 +11,53 @@ set -euo pipefail
 ACTION="${1:-compile}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK_DIR="${CHROMIUM_WORK_DIR:-${RUNNER_TEMP:-/tmp}/chromium-build}"
+WORK_DIR="${WORK_DIR%/}"
 SRC_DIR="${WORK_DIR}/src"
 DEPOT_TOOLS="${WORK_DIR}/depot_tools"
 OUT_DIR="${SRC_DIR}/out/Release"
+RESUME_CKPT_DIR="${WORK_DIR}/checkpoint"
 TARGET_CPU="${TARGET_CPU:-arm64}"
 BUDGET_SECONDS="${STAGE_BUDGET_SECONDS:-17100}" # 4 hours 45 minutes
 CHUNK_SIZE="${CHECKPOINT_CHUNK_SIZE:-1500M}"
 
 # shellcheck disable=SC1090
 source "${REPO_ROOT}/chromium/chromium.pin"
+
+has_checkpoint_chunks() {
+  local dir="$1"
+  [[ -d "${dir}" ]] && compgen -G "${dir}/out-release.tar.zst.part-*" >/dev/null
+}
+
+compute_config_hash() {
+  {
+    echo "TARGET_CPU=${TARGET_CPU}"
+    echo "CHROMIUM_VERSION=${CHROMIUM_VERSION}"
+    sha256sum "${REPO_ROOT}/chromium/chromium.pin" \
+              "${REPO_ROOT}/chromium/args.gn" \
+              "${REPO_ROOT}/chromium/apply.sh"
+  } | sha256sum | awk '{print $1}'
+}
+
+clamp_source_timestamps() {
+  local epoch="$1"
+  echo "==> Aligning source timestamps in ${SRC_DIR} to epoch ${epoch} (excluding out/ and .git/)"
+  # -h adjusts symlinks without touching targets; -c avoids creating files.
+  find "${SRC_DIR}" \
+    \( -path "${SRC_DIR}/out" -o -name ".git" \) -prune \
+    -o -not -type d -exec touch -h -c -d "@${epoch}" -- {} + \
+    || echo "::warning::Some files under ${SRC_DIR} could not have their timestamps adjusted."
+}
+
+print_checkpoint_state() {
+  echo "==> Checkpoint contents in ${OUT_DIR}:"
+  ls -lh "${OUT_DIR}/build.ninja" "${OUT_DIR}/args.gn" \
+         "${OUT_DIR}"/.siso_fs_state* \
+         "${OUT_DIR}/.ninja_deps" "${OUT_DIR}/.ninja_log" \
+         "${OUT_DIR}"/.checkpoint_* 2>/dev/null || true
+  local file_count
+  file_count="$(find "${OUT_DIR}" -type f 2>/dev/null | wc -l || echo 0)"
+  echo "    Total files in out/Release: ${file_count}"
+}
 
 reclaim_disk_space() {
   echo "==> Reclaiming disk space on ubuntu-24.04 runner"
@@ -47,6 +85,11 @@ ensure_depot_tools() {
 }
 
 stage_fetch() {
+  local has_ckpt="false"
+  if has_checkpoint_chunks "${RESUME_CKPT_DIR}"; then
+    has_ckpt="true"
+  fi
+
   reclaim_disk_space
   ensure_depot_tools
 
@@ -78,35 +121,234 @@ EOF
 
   bash "${REPO_ROOT}/chromium/apply.sh" "${SRC_DIR}"
 
+  if [[ "${has_ckpt}" == "true" ]]; then
+    echo "==> Checkpoint chunks detected in ${RESUME_CKPT_DIR}; skipping gn gen and deferring timestamp alignment to restore step."
+    return 0
+  fi
+
+  local src_epoch
+  src_epoch="$(date +%s)"
+  clamp_source_timestamps "${src_epoch}"
+  # Sleep 1s so generated build.ninja and outputs are strictly newer than src_epoch.
+  sleep 1
+
   mkdir -p "${OUT_DIR}"
   cp -f "${REPO_ROOT}/chromium/args.gn" "${OUT_DIR}/args.gn"
   if [[ "${TARGET_CPU}" != "arm64" ]]; then
     sed -i "s|^target_cpu = \"arm64\"|target_cpu = \"${TARGET_CPU}\"|" "${OUT_DIR}/args.gn"
   fi
 
+  echo "${src_epoch}" > "${OUT_DIR}/.checkpoint_src_epoch"
+  compute_config_hash > "${OUT_DIR}/.checkpoint_config_hash"
+
   (
     cd "${SRC_DIR}"
     gn gen "${OUT_DIR}"
   )
-  echo "==> Stage 1 (fetch + patch + gn gen) complete."
+  echo "==> Stage 1 (fetch + patch + gn gen) complete (src_epoch=${src_epoch})."
+}
+
+stage_restore_checkpoint() {
+  local ckpt_dir="${1:-${RESUME_CKPT_DIR}}"
+  if ! has_checkpoint_chunks "${ckpt_dir}"; then
+    echo "==> No checkpoint chunks found in ${ckpt_dir}; starting from current out/Release."
+    return 0
+  fi
+
+  echo "==> Restoring out/Release checkpoint from ${ckpt_dir}"
+  rm -rf "${OUT_DIR}"
+  mkdir -p "${SRC_DIR}"
+  # GNU tar auto-detects PAX/POSIX headers and restores nanosecond mtimes + dotfiles.
+  cat "${ckpt_dir}"/out-release.tar.zst.part-* | zstd -d -T0 | tar -C "${SRC_DIR}" -xf -
+
+  # Reclaim downloaded chunk space before autoninja runs.
+  rm -rf "${ckpt_dir}"
+
+  if [[ ! -f "${OUT_DIR}/build.ninja" ]]; then
+    echo "::error::Restored checkpoint is missing ${OUT_DIR}/build.ninja."
+    exit 1
+  fi
+
+  if [[ -f "${OUT_DIR}/.checkpoint_config_hash" ]]; then
+    local saved_hash current_hash
+    saved_hash="$(cat "${OUT_DIR}/.checkpoint_config_hash")"
+    current_hash="$(compute_config_hash)"
+    if [[ "${saved_hash}" != "${current_hash}" ]]; then
+      echo "::error::Build config (chromium.pin, args.gn, apply.sh, or TARGET_CPU) changed since checkpoint was created (saved=${saved_hash:0:12}, current=${current_hash:0:12}). Start a fresh Stage 1 build with empty checkpoint_run_id."
+      exit 1
+    fi
+  else
+    echo "::warning::Legacy checkpoint has no .checkpoint_config_hash; assuming matching args.gn/pin."
+  fi
+
+  local src_epoch=""
+  if [[ -f "${OUT_DIR}/.checkpoint_src_epoch" ]]; then
+    src_epoch="$(cat "${OUT_DIR}/.checkpoint_src_epoch")"
+  fi
+
+  if [[ ! "${src_epoch}" =~ ^[0-9]+$ || "${src_epoch}" -le 0 ]]; then
+    # Legacy fallback (e.g., Stage 8 artifact 17844714055): clamp src/ below build.ninja & args.gn.
+    local bn_mtime args_mtime
+    bn_mtime="$(stat -c %Y "${OUT_DIR}/build.ninja")"
+    src_epoch="${bn_mtime}"
+    if [[ -f "${OUT_DIR}/args.gn" ]]; then
+      args_mtime="$(stat -c %Y "${OUT_DIR}/args.gn")"
+      if [[ "${args_mtime}" -lt "${src_epoch}" ]]; then
+        src_epoch="${args_mtime}"
+      fi
+    fi
+    src_epoch=$(( src_epoch - 1 ))
+    echo "${src_epoch}" > "${OUT_DIR}/.checkpoint_src_epoch"
+    echo "::warning::Legacy checkpoint missing .checkpoint_src_epoch; derived fallback epoch=${src_epoch}."
+  fi
+
+  clamp_source_timestamps "${src_epoch}"
+  touch "${OUT_DIR}/.checkpoint_resumed"
+  print_checkpoint_state
+}
+
+check_resume_progress() {
+  if [[ "${SKIP_RESUME_CHECK:-false}" == "true" ]]; then
+    echo "==> SKIP_RESUME_CHECK=true; skipping dry-run gate."
+    return 0
+  fi
+
+  local dryrun_log="${WORK_DIR}/autoninja-dryrun.log"
+  local dry_rc=0
+  echo "==> Running autoninja dry-run check to confirm checkpoint is actually reused..."
+  set +e
+  (
+    cd "${SRC_DIR}"
+    timeout 300 autoninja -C "${OUT_DIR}" -n chrome_public_apk > "${dryrun_log}" 2>&1
+  )
+  dry_rc=$?
+  set -e
+
+  grep -E 'no work to do|nothing to do|rebuild manifest|schedule pending:|build start:|[0-9]+/[0-9]+' "${dryrun_log}" | tail -n 10 || true
+
+  if [[ ${dry_rc} -eq 124 ]]; then
+    echo "::warning::Dry-run check timed out after 300s; continuing without blocking."
+    rm -f "${dryrun_log}"
+    return 0
+  elif [[ ${dry_rc} -ne 0 ]]; then
+    echo "::warning::Dry-run exited with rc=${dry_rc}; last 20 lines:"
+    tail -n 20 "${dryrun_log}" || true
+    rm -f "${dryrun_log}"
+    return 0
+  fi
+
+  if grep -q "rebuild manifest" "${dryrun_log}"; then
+    echo "::warning::Dry-run triggered 'rebuild manifest' — source timestamps or GN files may be newer than build.ninja."
+  fi
+
+  local remaining=""
+  if grep -qiE 'no work to do|nothing to do' "${dryrun_log}"; then
+    remaining="0"
+  else
+    local start_line ready_n pending_n sched_line
+    start_line="$(grep -E 'build start: Ready [0-9]+ Pending [0-9]+' "${dryrun_log}" | tail -n 1 || true)"
+    if [[ -n "${start_line}" ]]; then
+      ready_n="$(echo "${start_line}" | sed -nE 's/.*Ready ([0-9]+) Pending ([0-9]+).*/\1/p')"
+      pending_n="$(echo "${start_line}" | sed -nE 's/.*Ready ([0-9]+) Pending ([0-9]+).*/\2/p')"
+      if [[ "${ready_n}" =~ ^[0-9]+$ && "${pending_n}" =~ ^[0-9]+$ ]]; then
+        local sum=$(( ready_n + pending_n ))
+        if [[ ${sum} -gt 10 ]] || ! grep -q "rebuild manifest" "${dryrun_log}"; then
+          remaining="${sum}"
+        fi
+      fi
+    fi
+
+    if [[ -z "${remaining}" ]]; then
+      sched_line="$(grep -E 'schedule pending:[0-9]+\+ready:[0-9]+' "${dryrun_log}" | tail -n 1 || true)"
+      if [[ -n "${sched_line}" ]]; then
+        pending_n="$(echo "${sched_line}" | sed -nE 's/.*pending:([0-9]+)\+ready:([0-9]+).*/\1/p')"
+        ready_n="$(echo "${sched_line}" | sed -nE 's/.*pending:([0-9]+)\+ready:([0-9]+).*/\2/p')"
+        if [[ "${pending_n}" =~ ^[0-9]+$ && "${ready_n}" =~ ^[0-9]+$ ]]; then
+          remaining=$(( pending_n + ready_n ))
+        fi
+      fi
+    fi
+
+    if [[ -z "${remaining}" ]]; then
+      local first_prog d_n t_n
+      first_prog="$(grep -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${dryrun_log}" | head -n 1 | tr -d '[:space:][]' || true)"
+      if [[ -n "${first_prog}" ]]; then
+        d_n="${first_prog%/*}"
+        t_n="${first_prog#*/}"
+        if [[ "${d_n}" =~ ^[0-9]+$ && "${t_n}" =~ ^[0-9]+$ ]]; then
+          remaining=$(( t_n - d_n ))
+        fi
+      fi
+    fi
+  fi
+
+  rm -f "${dryrun_log}"
+
+  if [[ -z "${remaining}" ]]; then
+    echo "::warning::Could not parse remaining edge count from dry-run; proceeding."
+    return 0
+  fi
+
+  local prev_remaining=""
+  if [[ -f "${OUT_DIR}/.checkpoint_last_remaining" ]]; then
+    prev_remaining="$(cat "${OUT_DIR}/.checkpoint_last_remaining")"
+  fi
+
+  echo "==> Resume check: remaining=${remaining} (previous_remaining=${prev_remaining:-unknown})"
+  if [[ "${prev_remaining}" =~ ^[0-9]+$ && "${prev_remaining}" -gt 0 && "${remaining}" -ge "${prev_remaining}" ]]; then
+    echo "::error::Checkpoint did NOT reduce work (remaining=${remaining} >= previous=${prev_remaining}). Stopping early to avoid wasting ~5h. Start a fresh Stage 1 build or inspect timestamp/Siso state."
+    exit 1
+  elif [[ -z "${prev_remaining}" && "${remaining}" -ge 143000 ]]; then
+    echo "::error::Legacy checkpoint still schedules ${remaining} edges (>= 95% of ~150,717 full graph). Stopping early instead of burning ~5h. Run a fresh Stage 1 build with the fixed stage.sh."
+    exit 1
+  fi
 }
 
 stage_compile() {
   ensure_depot_tools
   mkdir -p "${OUT_DIR}"
 
+  if [[ -f "${OUT_DIR}/.checkpoint_resumed" ]]; then
+    check_resume_progress
+    rm -f "${OUT_DIR}/.checkpoint_resumed"
+  fi
+
+  local compile_log="${WORK_DIR}/autoninja-compile.log"
   local build_status="complete"
   set +e
   (
     cd "${SRC_DIR}"
-    timeout --signal=INT "${BUDGET_SECONDS}" autoninja -C "${OUT_DIR}" chrome_public_apk
+    timeout --signal=INT --kill-after=120s "${BUDGET_SECONDS}" \
+      autoninja -C "${OUT_DIR}" chrome_public_apk 2>&1 | tee "${compile_log}"
+    exit "${PIPESTATUS[0]}"
   )
   local rc=$?
   set -e
 
+  local start_prog end_prog end_done end_total end_rem=""
+  start_prog="$(grep -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${compile_log}" | head -n 1 | tr -d '[:space:]' || true)"
+  end_prog="$(grep -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${compile_log}" | tail -n 1 | tr -d '[:space:]' || true)"
+  if [[ -n "${end_prog}" ]]; then
+    end_done="$(echo "${end_prog}" | tr -d '[]' | cut -d/ -f1)"
+    end_total="$(echo "${end_prog}" | tr -d '[]' | cut -d/ -f2)"
+    if [[ "${end_done}" =~ ^[0-9]+$ && "${end_total}" =~ ^[0-9]+$ ]]; then
+      end_rem=$(( end_total - end_done ))
+      echo "${end_rem}" > "${OUT_DIR}/.checkpoint_last_remaining"
+      echo "${end_prog}" > "${OUT_DIR}/.checkpoint_last_progress"
+    fi
+  fi
+  rm -f "${compile_log}"
+
+  {
+    echo "### Compile Progress (${TARGET_CPU})"
+    echo "- **Started:** \`${start_prog:-unknown}\`"
+    echo "- **Ended:** \`${end_prog:-unknown}\`"
+    echo "- **Remaining:** \`${end_rem:-unknown}\` (exit code \`${rc}\`)"
+  } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
   if [[ ${rc} -eq 124 || ${rc} -eq 130 ]]; then
     build_status="incomplete"
-    echo "==> Stage budget reached (rc=${rc}); preparing checkpoint."
+    echo "==> Stage budget reached (rc=${rc}, last=${end_prog:-unknown}); preparing checkpoint."
   elif [[ ${rc} -ne 0 ]]; then
     echo "ERROR: autoninja failed with exit code ${rc}" >&2
     exit "${rc}"
@@ -123,27 +365,37 @@ stage_compile() {
 }
 
 stage_pack_checkpoint() {
-  local ckpt_dir="${WORK_DIR}/checkpoint"
+  if [[ ! -d "${OUT_DIR}" || ! -f "${OUT_DIR}/build.ninja" ]]; then
+    echo "::error::Cannot pack checkpoint: ${OUT_DIR}/build.ninja is missing."
+    exit 1
+  fi
+
+  local ckpt_dir="${RESUME_CKPT_DIR}"
   rm -rf "${ckpt_dir}"
   mkdir -p "${ckpt_dir}"
-  echo "==> Compressing ${OUT_DIR} with zstd and splitting into ${CHUNK_SIZE} chunks"
-  tar -C "${SRC_DIR}" -cf - out/Release | zstd -T0 -3 | split -b "${CHUNK_SIZE}" - "${ckpt_dir}/out-release.tar.zst.part-"
-  ls -lh "${ckpt_dir}"
-}
 
-stage_restore_checkpoint() {
-  local ckpt_dir="${1:-${WORK_DIR}/checkpoint}"
-  if compgen -G "${ckpt_dir}/out-release.tar.zst.part-*" >/dev/null; then
-    echo "==> Restoring out/Release checkpoint from ${ckpt_dir}"
-    mkdir -p "${SRC_DIR}"
-    cat "${ckpt_dir}"/out-release.tar.zst.part-* | zstd -d -T0 | tar -C "${SRC_DIR}" -xf -
+  print_checkpoint_state
+  echo "==> Compressing ${OUT_DIR} with POSIX tar (preserving nanosecond mtimes) + zstd into ${CHUNK_SIZE} chunks"
+  tar --format=posix -C "${SRC_DIR}" -cf - out/Release | zstd -T0 -3 | split -b "${CHUNK_SIZE}" - "${ckpt_dir}/out-release.tar.zst.part-"
+
+  if ! has_checkpoint_chunks "${ckpt_dir}"; then
+    echo "::error::No checkpoint chunks were created in ${ckpt_dir}."
+    exit 1
   fi
+  ls -lh "${ckpt_dir}"
 }
 
 stage_sign_and_checksum() {
   local in_apk="${OUT_DIR}/apks/ChromePublic.apk"
   local dist_dir="${REPO_ROOT}/dist"
-  local out_apk="${dist_dir}/ShriAnveshaka-${CHROMIUM_VERSION}-arm64-v8a.apk"
+  local abi="arm64-v8a"
+  case "${TARGET_CPU}" in
+    arm64) abi="arm64-v8a" ;;
+    arm)   abi="armeabi-v7a" ;;
+    x64)   abi="x86_64" ;;
+    *)     abi="${TARGET_CPU}" ;;
+  esac
+  local out_apk="${dist_dir}/ShriAnveshaka-${CHROMIUM_VERSION}-${abi}.apk"
   local aligned_apk="${dist_dir}/aligned.apk"
   mkdir -p "${dist_dir}"
 
