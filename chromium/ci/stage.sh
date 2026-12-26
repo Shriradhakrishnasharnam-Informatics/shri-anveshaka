@@ -62,9 +62,16 @@ print_checkpoint_state() {
 reclaim_disk_space() {
   echo "==> Reclaiming disk space on ubuntu-24.04 runner"
   df -h /
-  sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/* \
+  # Keep /usr/local/lib/android/sdk/build-tools and system JDK intact for zipalign/apksigner/keytool.
+  sudo rm -rf \
+    /usr/share/dotnet \
+    /usr/local/lib/android/sdk/ndk/* \
+    /usr/local/lib/android/sdk/emulator \
+    /usr/local/lib/android/sdk/system-images \
+    /usr/local/lib/android/sdk/cmake \
     /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
-    /usr/share/swift /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+    /usr/share/swift /opt/hostedtoolcache/CodeQL \
+    /opt/az /usr/share/miniconda /usr/local/julia* 2>/dev/null || true
   sudo apt-get clean || true
   df -h /
 }
@@ -77,7 +84,6 @@ ensure_depot_tools() {
   export PATH="${DEPOT_TOOLS}:${PATH}"
   export DEPOT_TOOLS_UPDATE=1
   "${DEPOT_TOOLS}/ensure_bootstrap"
-  gclient --version
   if [[ ! -f "${DEPOT_TOOLS}/python3_bin_reldir.txt" ]]; then
     echo "ERROR: depot_tools bootstrap failed (python3_bin_reldir.txt missing in ${DEPOT_TOOLS})" >&2
     exit 1
@@ -159,7 +165,7 @@ stage_restore_checkpoint() {
   rm -rf "${OUT_DIR}"
   mkdir -p "${SRC_DIR}"
   # GNU tar auto-detects PAX/POSIX headers and restores nanosecond mtimes + dotfiles.
-  cat "${ckpt_dir}"/out-release.tar.zst.part-* | zstd -d -T0 | tar -C "${SRC_DIR}" -xf -
+  cat "${ckpt_dir}"/out-release.tar.zst.part-* | zstd -d | tar -C "${SRC_DIR}" -xf -
 
   # Reclaim downloaded chunk space before autoninja runs.
   rm -rf "${ckpt_dir}"
@@ -187,7 +193,6 @@ stage_restore_checkpoint() {
   fi
 
   if [[ ! "${src_epoch}" =~ ^[0-9]+$ || "${src_epoch}" -le 0 ]]; then
-    # Legacy fallback (e.g., Stage 8 artifact 17844714055): clamp src/ below build.ninja & args.gn.
     local bn_mtime args_mtime
     bn_mtime="$(stat -c %Y "${OUT_DIR}/build.ninja")"
     src_epoch="${bn_mtime}"
@@ -237,8 +242,10 @@ check_resume_progress() {
     return 0
   fi
 
+  local triggered_manifest="false"
   if grep -q "rebuild manifest" "${dryrun_log}"; then
-    echo "::warning::Dry-run triggered 'rebuild manifest' — source timestamps or GN files may be newer than build.ninja."
+    triggered_manifest="true"
+    echo "==> Dry-run stopped at manifest regeneration; continuing with restored Siso state."
   fi
 
   local remaining=""
@@ -252,13 +259,13 @@ check_resume_progress() {
       pending_n="$(echo "${start_line}" | sed -nE 's/.*Ready ([0-9]+) Pending ([0-9]+).*/\2/p')"
       if [[ "${ready_n}" =~ ^[0-9]+$ && "${pending_n}" =~ ^[0-9]+$ ]]; then
         local sum=$(( ready_n + pending_n ))
-        if [[ ${sum} -gt 10 ]] || ! grep -q "rebuild manifest" "${dryrun_log}"; then
+        if [[ ${sum} -gt 10 ]] || [[ "${triggered_manifest}" == "false" ]]; then
           remaining="${sum}"
         fi
       fi
     fi
 
-    if [[ -z "${remaining}" ]]; then
+    if [[ -z "${remaining}" && "${triggered_manifest}" == "false" ]]; then
       sched_line="$(grep -E 'schedule pending:[0-9]+\+ready:[0-9]+' "${dryrun_log}" | tail -n 1 || true)"
       if [[ -n "${sched_line}" ]]; then
         pending_n="$(echo "${sched_line}" | sed -nE 's/.*pending:([0-9]+)\+ready:([0-9]+).*/\1/p')"
@@ -271,7 +278,7 @@ check_resume_progress() {
 
     if [[ -z "${remaining}" ]]; then
       local first_prog d_n t_n
-      first_prog="$(grep -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${dryrun_log}" | head -n 1 | tr -d '[:space:][]' || true)"
+      first_prog="$(grep -m 1 -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${dryrun_log}" | tr -d '[:space:][]' || true)"
       if [[ -n "${first_prog}" ]]; then
         d_n="${first_prog%/*}"
         t_n="${first_prog#*/}"
@@ -285,7 +292,7 @@ check_resume_progress() {
   rm -f "${dryrun_log}"
 
   if [[ -z "${remaining}" ]]; then
-    echo "::warning::Could not parse remaining edge count from dry-run; proceeding."
+    echo "==> Dry-run did not expose post-manifest edge count; proceeding."
     return 0
   fi
 
@@ -326,7 +333,7 @@ stage_compile() {
   set -e
 
   local start_prog end_prog end_done end_total end_rem=""
-  start_prog="$(grep -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${compile_log}" | head -n 1 | tr -d '[:space:]' || true)"
+  start_prog="$(grep -m 1 -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${compile_log}" | tr -d '[:space:]' || true)"
   end_prog="$(grep -oE '^[[:space:]]*\[[0-9]+/[0-9]+\]' "${compile_log}" | tail -n 1 | tr -d '[:space:]' || true)"
   if [[ -n "${end_prog}" ]]; then
     end_done="$(echo "${end_prog}" | tr -d '[]' | cut -d/ -f1)"
@@ -351,6 +358,10 @@ stage_compile() {
     echo "==> Stage budget reached (rc=${rc}, last=${end_prog:-unknown}); preparing checkpoint."
   elif [[ ${rc} -ne 0 ]]; then
     echo "ERROR: autoninja failed with exit code ${rc}" >&2
+    if [[ -f "${OUT_DIR}/siso_output" ]]; then
+      echo "=== Last 120 lines of ${OUT_DIR}/siso_output ===" >&2
+      tail -n 120 "${OUT_DIR}/siso_output" >&2 || true
+    fi
     exit "${rc}"
   fi
 
@@ -375,6 +386,7 @@ stage_pack_checkpoint() {
   mkdir -p "${ckpt_dir}"
 
   print_checkpoint_state
+  df -h /
   echo "==> Compressing ${OUT_DIR} with POSIX tar (preserving nanosecond mtimes) + zstd into ${CHUNK_SIZE} chunks"
   tar --format=posix -C "${SRC_DIR}" -cf - out/Release | zstd -T0 -3 | split -b "${CHUNK_SIZE}" - "${ckpt_dir}/out-release.tar.zst.part-"
 
@@ -405,7 +417,12 @@ stage_sign_and_checksum() {
   fi
 
   local build_tools
-  build_tools="$(find "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)"
+  build_tools="$(ls -d "${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools"/* 2>/dev/null | sort -V | tail -n 1 || true)"
+  if [[ -z "${build_tools}" || ! -x "${build_tools}/zipalign" || ! -x "${build_tools}/apksigner" ]]; then
+    echo "::error::Android SDK build-tools (zipalign/apksigner) not found under ${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/build-tools."
+    exit 1
+  fi
+
   "${build_tools}/zipalign" -f -p 4 "${in_apk}" "${aligned_apk}"
 
   if [[ -n "${KEYSTORE_B64:-}" && -n "${KEYSTORE_PASSWORD:-}" && -n "${KEY_ALIAS:-}" && -n "${KEY_PASSWORD:-}" ]]; then
