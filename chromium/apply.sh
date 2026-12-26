@@ -8,7 +8,6 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="${1:-${CHROMIUM_SRC:-src}}"
 PATCH_DIR="${REPO_ROOT}/chromium/patches"
-ICON_DIR="${REPO_ROOT}/assets/icons"
 
 if [[ ! -d "${SRC_DIR}" ]]; then
   echo "ERROR: Chromium source directory not found: ${SRC_DIR}" >&2
@@ -34,42 +33,22 @@ for patch_file in "${PATCHES[@]}"; do
   patch -d "${SRC_DIR}" -p1 --forward --batch < "${patch_file}"
 done
 
-echo "==> Installing Shri Anveshaka saffron-vermilion Devanagari launcher icons"
-CHROME_RES_DIR="${SRC_DIR}/chrome/android/java/res_chromium"
-if [[ -d "${CHROME_RES_DIR}" ]]; then
-  mkdir -p "${CHROME_RES_DIR}/drawable" "${CHROME_RES_DIR}/mipmap-anydpi-v26"
-  cp -f "${ICON_DIR}/ic_launcher_background.xml" "${CHROME_RES_DIR}/drawable/ic_launcher_background.xml"
-  cp -f "${ICON_DIR}/ic_launcher_foreground.xml" "${CHROME_RES_DIR}/drawable/ic_launcher_foreground.xml"
-  cp -f "${ICON_DIR}/ic_launcher.xml" "${CHROME_RES_DIR}/mipmap-anydpi-v26/app_icon.xml"
-  cp -f "${ICON_DIR}/ic_launcher_round.xml" "${CHROME_RES_DIR}/mipmap-anydpi-v26/app_round_icon.xml"
-  echo "     [ok] Copied adaptive vector icons into ${CHROME_RES_DIR}"
-fi
-
-# Inject trilingual (en, hi, sa) Android app_name overrides cleanly
-ensure_app_name_override() {
-  local locale_dir="$1"
-  local display_name="$2"
-  local target_dir="${CHROME_RES_DIR}/${locale_dir}"
-  mkdir -p "${target_dir}"
-  cat > "${target_dir}/shri_anveshaka_strings.xml" <<EOF
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">${display_name}</string>
-    <string name="shri_attribution">A Shriradhakrishnasharnam Informatics Initiative</string>
-</resources>
-EOF
-}
-
-if [[ -d "${CHROME_RES_DIR}" ]]; then
-  ensure_app_name_override "values" "Shri Anveshaka"
-  ensure_app_name_override "values-hi" "श्री अन्वेषक"
-  ensure_app_name_override "values-sa" "श्री अन्वेषकः"
-  # Localize attribution line for Hindi and Classical Sanskrit
-  sed -i 's|A Shriradhakrishnasharnam Informatics Initiative|श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स का एक उपक्रम|' \
-    "${CHROME_RES_DIR}/values-hi/shri_anveshaka_strings.xml"
-  sed -i 's|A Shriradhakrishnasharnam Informatics Initiative|श्रीराधाकृष्णशरणम् इन्फॉर्मेटिक्स इत्यस्य उपक्रमः|' \
-    "${CHROME_RES_DIR}/values-sa/shri_anveshaka_strings.xml"
-  echo "     [ok] Wrote trilingual app_name & attribution overrides (en, hi, sa)"
+# Override app_name directly inside Chromium's existing tracked channel_constants.xml
+# so GN/aapt2 picks it up without duplicate-resource or unregistered-file failures.
+echo "==> Updating Chromium Android channel_constants.xml display name to Shri Anveshaka"
+UPDATED_CHANNEL_FILES=0
+for res_root in \
+  "${SRC_DIR}/chrome/android/java/res_chromium" \
+  "${SRC_DIR}/chrome/android/java/res_chromium_base"; do
+  channel_xml="${res_root}/values/channel_constants.xml"
+  if [[ -f "${channel_xml}" ]]; then
+    sed -i 's|>Chromium<|>Shri Anveshaka<|g' "${channel_xml}"
+    echo "     [ok] Updated ${channel_xml}"
+    UPDATED_CHANNEL_FILES=$((UPDATED_CHANNEL_FILES + 1))
+  fi
+done
+if [[ ${UPDATED_CHANNEL_FILES} -eq 0 ]]; then
+  echo "::warning::No channel_constants.xml found to override app_name."
 fi
 
 echo "==> Shri Anveshaka patch application complete."
