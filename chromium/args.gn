@@ -37,11 +37,10 @@ google_default_client_secret = ""
 use_official_google_api_keys = false
 enable_reporting = false
 enable_remoting = false
-safe_browsing_mode = 0
+# Android default (2) is required so cloud_content_scanning compiles cleanly;
+# keep Safe Browsing turned off at runtime via ShriPrivacyDefaults.java.
+safe_browsing_mode = 2
 
 # Branding & Android package identity (display name comes from 01-branding-trilingual.patch)
 android_channel = "stable"
 chrome_public_manifest_package = "in.shriradhakrishnasharnam.anveshaka"
-
-# Skip optional DevTools TypeScript typechecks during build
-devtools_skip_typecheck = true
